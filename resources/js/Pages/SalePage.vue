@@ -29,19 +29,33 @@ import AgentInfo from "@/Components/Agents/AgentInfo.vue";
                     </p>
                 </div>
 
-                <template v-if="user?.role >= 3">
+                <div class="sales-page__header-actions">
                     <button
                         type="button"
-                        class="sales-page__verify-btn"
-                        @click="openVerifyModal"
+                        class="sales-page__trash-btn"
+                        @click="openTrashModal"
                     >
-                        <span class="sales-page__verify-icon">
-                            <i class="fa-solid fa-list-check"></i>
+                        <span class="sales-page__trash-icon">
+                            <i class="fa-solid fa-trash-can"></i>
                         </span>
-                        <span>Заявки на проверку</span>
-                        <i class="fa-solid fa-arrow-up-right-from-square sales-page__verify-arrow"></i>
+                        <span>Корзина</span>
+                        <span v-if="trashedCount > 0" class="sales-page__trash-badge">{{ trashedCount }}</span>
                     </button>
-                </template>
+
+                    <template v-if="user?.role >= 3">
+                        <button
+                            type="button"
+                            class="sales-page__verify-btn"
+                            @click="openVerifyModal"
+                        >
+                            <span class="sales-page__verify-icon">
+                                <i class="fa-solid fa-list-check"></i>
+                            </span>
+                            <span>Заявки на проверку</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square sales-page__verify-arrow"></i>
+                        </button>
+                    </template>
+                </div>
             </header>
 
             <!-- Поиск дублирующихся сделок -->
@@ -413,6 +427,254 @@ import AgentInfo from "@/Components/Agents/AgentInfo.vue";
             </div>
         </div>
 
+        <!-- Модальное окно корзины (удалённые сделки) -->
+        <div class="modal fade sales-modal" id="trashModal" tabindex="-1" aria-labelledby="trashModalTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header sales-modal__header">
+                        <div class="sales-modal__title-wrap">
+                            <span class="sales-modal__icon sales-modal__icon--red">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </span>
+                            <div>
+                                <h5 class="modal-title" id="trashModalTitle">Корзина</h5>
+                                <p>Удалённые сделки — можно восстановить или удалить навсегда</p>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                    </div>
+
+                    <div class="modal-body sales-modal__body">
+                        <div class="trash-toolbar">
+                            <div class="trash-toolbar__info">
+                                <i class="fa-solid fa-circle-info"></i>
+                                <span>В корзине: <strong>{{ trashedSales.length }}</strong></span>
+                            </div>
+
+                            <!-- Новая кнопка сортировки -->
+                            <div class="trash-toolbar__sort">
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-secondary trash-sort-btn"
+                                    @click="toggleTrashSort"
+                                    :title="trashSortDirection === 'asc' ? 'Сортировать по убыванию' : 'Сортировать по возрастанию'"
+                                >
+                                    <i :class="trashSortDirection === 'asc' ? 'fa-solid fa-arrow-up-1-9' : 'fa-solid fa-arrow-down-9-1'"></i>
+                                    <span>ID: {{ trashSortDirection === 'asc' ? '↑' : '↓' }}</span>
+                                </button>
+                            </div>
+
+                            <div class="trash-toolbar__actions">
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-success"
+                                    :disabled="!trashedSales.length || trashActionLoading"
+                                    @click="restoreAllTrashed"
+                                >
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                    Восстановить все
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-danger"
+                                    :disabled="!trashedSales.length || trashActionLoading"
+                                    @click="confirmEmptyTrash"
+                                >
+                                    <i class="fa-solid fa-trash"></i>
+                                    Очистить корзину
+                                </button>
+                            </div>
+                        </div>
+
+                        <div v-if="trashLoading" class="trash-loading">
+                            <span class="sales-page__spinner"></span>
+                            <span>Загружаем корзину…</span>
+                        </div>
+
+                        <template v-else-if="trashedSales.length">
+                            <div class="trash-list">
+                                <article
+                                    v-for="sale in sortedTrashedSales"
+                                    :key="sale.id"
+                                    class="trash-item"
+                                >
+                                    <div class="trash-item__main">
+                                        <strong>Сделка №{{ sale.id }}</strong>
+                                        <span>{{ sale.title || sale.product?.name || 'Без названия' }}</span>
+                                        <small>
+                                            Сумма: {{ formatDuplicateMoney(sale.total_price) }}
+                                            <template v-if="sale.actual_delivery_date">
+                                                · Доставка: {{ formatDuplicateDate(sale.actual_delivery_date) }}
+                                            </template>
+                                            · Удалена: {{ formatDuplicateDate(sale.deleted_at) }}
+                                        </small>
+                                    </div>
+                                    <div class="trash-item__actions">
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            :disabled="trashActionLoading"
+                                            @click="restoreTrashed(sale)"
+                                        >
+                                            <i class="fa-solid fa-rotate-left"></i>
+                                            Восстановить
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-outline-danger"
+                                            :disabled="trashActionLoading"
+                                            @click="confirmForceDelete(sale)"
+                                        >
+                                            <i class="fa-solid fa-xmark"></i>
+                                            Удалить навсегда
+                                        </button>
+                                    </div>
+                                </article>
+                            </div>
+                        </template>
+
+                        <div v-else class="trash-empty">
+                            <i class="fa-solid fa-trash-can"></i>
+                            <h5>Корзина пуста</h5>
+                            <p>Удалённые сделки будут отображаться здесь.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Подтверждение полного удаления сделки из корзины -->
+        <div
+            class="modal fade sales-modal"
+            id="confirmForceDeleteModal"
+            tabindex="-1"
+            aria-labelledby="confirmForceDeleteModalTitle"
+            aria-hidden="true"
+            data-bs-backdrop="static"
+        >
+            <div class="modal-dialog modal-dialog-centered modal-sm">
+                <div class="modal-content">
+                    <div class="modal-header sales-modal__header">
+                        <div class="sales-modal__title-wrap">
+                            <span class="sales-modal__icon sales-modal__icon--red">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </span>
+                            <div>
+                                <h5 class="modal-title" id="confirmForceDeleteModalTitle">
+                                    Удалить навсегда?
+                                </h5>
+                                <p>Действие необратимо — сделку нельзя будет восстановить.</p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Закрыть"
+                            :disabled="trashActionLoading"
+                        ></button>
+                    </div>
+
+                    <div class="modal-body sales-modal__body">
+                        <p v-if="selectedTrashedSale" class="mb-3">
+                            Вы действительно хотите безвозвратно удалить сделку
+                            <strong>№{{ selectedTrashedSale.id }}</strong>
+                            — {{ selectedTrashedSale.title || 'Без названия' }}?
+                        </p>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <button
+                                type="button"
+                                class="btn btn-light"
+                                data-bs-dismiss="modal"
+                                :disabled="trashActionLoading"
+                            >
+                                Отмена
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-danger"
+                                :disabled="!selectedTrashedSale || trashActionLoading"
+                                @click="forceDeleteTrashed"
+                            >
+                                <i
+                                    class="fa-solid"
+                                    :class="trashActionLoading ? 'fa-spinner fa-spin' : 'fa-trash'"
+                                ></i>
+                                {{ trashActionLoading ? 'Удаление...' : 'Удалить навсегда' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Подтверждение полной очистки корзины -->
+        <div
+            class="modal fade sales-modal"
+            id="confirmEmptyTrashModal"
+            tabindex="-1"
+            aria-labelledby="confirmEmptyTrashModalTitle"
+            aria-hidden="true"
+            data-bs-backdrop="static"
+        >
+            <div class="modal-dialog modal-dialog-centered modal-sm">
+                <div class="modal-content">
+                    <div class="modal-header sales-modal__header">
+                        <div class="sales-modal__title-wrap">
+                            <span class="sales-modal__icon sales-modal__icon--red">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </span>
+                            <div>
+                                <h5 class="modal-title" id="confirmEmptyTrashModalTitle">
+                                    Очистить корзину?
+                                </h5>
+                                <p>Все удалённые сделки будут уничтожены без возможности восстановления.</p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Закрыть"
+                            :disabled="trashActionLoading"
+                        ></button>
+                    </div>
+
+                    <div class="modal-body sales-modal__body">
+                        <p class="mb-3">
+                            Вы действительно хотите безвозвратно удалить
+                            <strong>{{ trashedSales.length }}</strong>
+                            {{ pluralizeTrashed(trashedSales.length) }}?
+                        </p>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <button
+                                type="button"
+                                class="btn btn-light"
+                                data-bs-dismiss="modal"
+                                :disabled="trashActionLoading"
+                            >
+                                Отмена
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-danger"
+                                :disabled="!trashedSales.length || trashActionLoading"
+                                @click="emptyTrash"
+                            >
+                                <i
+                                    class="fa-solid"
+                                    :class="trashActionLoading ? 'fa-spinner fa-spin' : 'fa-trash'"
+                                ></i>
+                                {{ trashActionLoading ? 'Очистка...' : 'Очистить корзину' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </main>
 </template>
 
@@ -423,6 +685,7 @@ import axios from 'axios';
 export default {
     data() {
         return {
+            trashSortDirection: 'desc',
             userStore: useUsersStore(),
             loading: false,
             selectedAgent: null,
@@ -447,14 +710,34 @@ export default {
             duplicatesLoading: false,
             deletingDuplicateId: null,
             selectedDuplicate: null,
+
+            trashedSales: [],
+            trashLoading: false,
+            trashActionLoading: false,
+            selectedTrashedSale: null,
         };
     },
     computed: {
         user() {
             return this.userStore.self || null;
         },
+        trashedCount() {
+            return this.trashedSales.length;
+        },
+        // Новое вычисляемое свойство для отсортированного списка
+        sortedTrashedSales() {
+            const sorted = [...this.trashedSales];
+            return sorted.sort((a, b) => {
+                const idA = Number(a.id);
+                const idB = Number(b.id);
+                return this.trashSortDirection === 'asc' ? idA - idB : idB - idA;
+            });
+        },
     },
     methods: {
+        toggleTrashSort() {
+            this.trashSortDirection = this.trashSortDirection === 'asc' ? 'desc' : 'asc';
+        },
         async findDuplicates() {
             if (this.duplicatesLoading) return;
 
@@ -548,6 +831,211 @@ export default {
             };
 
             return labels[status] || 'Неизвестно';
+        },
+
+        /* ==================== КОРЗИНА ==================== */
+
+        async openTrashModal() {
+            await this.fetchTrashedSales();
+
+            this.$nextTick(() => {
+                const modalElement = document.getElementById('trashModal');
+                if (modalElement && window.bootstrap?.Modal) {
+                    window.bootstrap.Modal.getOrCreateInstance(modalElement).show();
+                }
+            });
+        },
+
+        async fetchTrashedSales() {
+            if (this.trashLoading) return;
+
+            this.trashLoading = true;
+
+            try {
+                const response = await axios.get('/api/sales/trashed');
+                this.trashedSales = Array.isArray(response.data?.data)
+                    ? response.data.data
+                    : (Array.isArray(response.data) ? response.data : []);
+            } catch (error) {
+                console.error('Ошибка загрузки корзины:', error);
+                alert(
+                    error.response?.data?.message ||
+                    'Не удалось загрузить удалённые сделки'
+                );
+                this.trashedSales = [];
+            } finally {
+                this.trashLoading = false;
+            }
+        },
+
+        async restoreTrashed(sale) {
+            if (!sale?.id || this.trashActionLoading) return;
+
+            this.trashActionLoading = true;
+
+            try {
+                await axios.post(`/api/sales/trashed/${sale.id}/restore`);
+
+                this.trashedSales = this.trashedSales.filter(s => s.id !== sale.id);
+
+                // Обновляем основной список, если он виден
+                this.$emit('sale-restored');
+            } catch (error) {
+                console.error('Ошибка восстановления сделки:', error);
+                alert(
+                    error.response?.data?.message ||
+                    'Не удалось восстановить сделку'
+                );
+            } finally {
+                this.trashActionLoading = false;
+            }
+        },
+
+        async restoreAllTrashed() {
+            if (!this.trashedSales.length || this.trashActionLoading) return;
+
+            this.trashActionLoading = true;
+
+            try {
+                await axios.post('/api/sales/trashed/restore-all');
+
+                this.trashedSales = [];
+            } catch (error) {
+                console.error('Ошибка восстановления всех сделок:', error);
+                alert(
+                    error.response?.data?.message ||
+                    'Не удалось восстановить сделки'
+                );
+            } finally {
+                this.trashActionLoading = false;
+            }
+        },
+
+        confirmForceDelete(sale) {
+            if (!sale?.id || this.trashActionLoading) return;
+
+            this.selectedTrashedSale = sale;
+
+            this.$nextTick(() => {
+                const trashModal = document.getElementById('trashModal');
+                const confirmModal = document.getElementById('confirmForceDeleteModal');
+
+                if (!confirmModal || !window.bootstrap?.Modal) {
+                    alert('Не удалось открыть окно подтверждения удаления.');
+                    return;
+                }
+
+                const showConfirmation = () => {
+                    window.bootstrap.Modal.getOrCreateInstance(confirmModal).show();
+                };
+
+                if (trashModal?.classList.contains('show')) {
+                    trashModal.addEventListener('hidden.bs.modal', showConfirmation, { once: true });
+                    window.bootstrap.Modal.getInstance(trashModal)?.hide();
+                } else {
+                    showConfirmation();
+                }
+            });
+        },
+
+        async forceDeleteTrashed() {
+            if (!this.selectedTrashedSale?.id || this.trashActionLoading) return;
+
+            const saleId = this.selectedTrashedSale.id;
+            this.trashActionLoading = true;
+
+            try {
+                await axios.delete(`/api/sales/trashed/${saleId}/force`);
+
+                const confirmModal = document.getElementById('confirmForceDeleteModal');
+                const confirmInstance = confirmModal
+                    ? window.bootstrap?.Modal?.getInstance(confirmModal)
+                    : null;
+
+                if (confirmInstance && confirmModal.classList.contains('show')) {
+                    await new Promise(resolve => {
+                        confirmModal.addEventListener('hidden.bs.modal', resolve, { once: true });
+                        confirmInstance.hide();
+                    });
+                }
+
+                this.trashedSales = this.trashedSales.filter(s => s.id !== saleId);
+                this.selectedTrashedSale = null;
+            } catch (error) {
+                console.error('Ошибка удаления сделки из корзины:', error);
+                alert(
+                    error.response?.data?.message ||
+                    'Не удалось удалить сделку'
+                );
+            } finally {
+                this.trashActionLoading = false;
+            }
+        },
+
+        confirmEmptyTrash() {
+            if (!this.trashedSales.length || this.trashActionLoading) return;
+
+            this.$nextTick(() => {
+                const trashModal = document.getElementById('trashModal');
+                const confirmModal = document.getElementById('confirmEmptyTrashModal');
+
+                if (!confirmModal || !window.bootstrap?.Modal) {
+                    alert('Не удалось открыть окно подтверждения очистки.');
+                    return;
+                }
+
+                const showConfirmation = () => {
+                    window.bootstrap.Modal.getOrCreateInstance(confirmModal).show();
+                };
+
+                if (trashModal?.classList.contains('show')) {
+                    trashModal.addEventListener('hidden.bs.modal', showConfirmation, { once: true });
+                    window.bootstrap.Modal.getInstance(trashModal)?.hide();
+                } else {
+                    showConfirmation();
+                }
+            });
+        },
+
+        async emptyTrash() {
+            if (!this.trashedSales.length || this.trashActionLoading) return;
+
+            this.trashActionLoading = true;
+
+            try {
+                await axios.delete('/api/sales/trashed/empty');
+
+                const confirmModal = document.getElementById('confirmEmptyTrashModal');
+                const confirmInstance = confirmModal
+                    ? window.bootstrap?.Modal?.getInstance(confirmModal)
+                    : null;
+
+                if (confirmInstance && confirmModal.classList.contains('show')) {
+                    await new Promise(resolve => {
+                        confirmModal.addEventListener('hidden.bs.modal', resolve, { once: true });
+                        confirmInstance.hide();
+                    });
+                }
+
+                this.trashedSales = [];
+            } catch (error) {
+                console.error('Ошибка очистки корзины:', error);
+                alert(
+                    error.response?.data?.message ||
+                    'Не удалось очистить корзину'
+                );
+            } finally {
+                this.trashActionLoading = false;
+            }
+        },
+
+        pluralizeTrashed(count) {
+            const mod10 = count % 10;
+            const mod100 = count % 100;
+
+            if (mod10 === 1 && mod100 !== 11) return 'сделку';
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'сделки';
+            return 'сделок';
         },
 
         confirmDeleteDuplicate(sale) {
@@ -1515,6 +2003,427 @@ export default {
     .duplicate-group__header {
         align-items: flex-start;
         flex-direction: column;
+    }
+}
+
+/* ==================== КОРЗИНА ==================== */
+.sales-page__header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 0 0 auto;
+}
+
+.sales-page__trash-btn {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 54px;
+    padding: 10px 16px 10px 11px;
+    color: #4a5568;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 15px;
+    font-size: .9rem;
+    font-weight: 750;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.sales-page__trash-btn:hover {
+    color: #e5484d;
+    border-color: #f5c2c7;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(229, 72, 77, .12);
+}
+
+.sales-page__trash-icon {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    color: #e5484d;
+    background: #fff0f0;
+    border-radius: 10px;
+    font-size: 1rem;
+}
+
+.sales-page__trash-badge {
+    display: grid;
+    min-width: 22px;
+    height: 22px;
+    place-items: center;
+    padding: 0 6px;
+    color: #fff;
+    background: #e5484d;
+    border-radius: 11px;
+    font-size: .72rem;
+    font-weight: 800;
+}
+
+.trash-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    background: #f4f7fc;
+    border: 1px solid #e9eef6;
+    border-radius: 14px;
+}
+
+.trash-toolbar__info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #718096;
+    font-size: .85rem;
+}
+
+.trash-toolbar__info i {
+    color: #2563eb;
+}
+
+.trash-toolbar__info strong {
+    color: #17243b;
+}
+
+.trash-toolbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.trash-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 160px;
+    color: #718096;
+    font-size: .92rem;
+    font-weight: 600;
+}
+
+.trash-list {
+    display: grid;
+    gap: 10px;
+}
+
+.trash-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 16px;
+    background: #fafbfd;
+    border: 1px solid #edf0f5;
+    border-radius: 13px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.trash-item:hover {
+    border-color: #d8e0ec;
+    box-shadow: 0 4px 14px rgba(24, 39, 75, .06);
+}
+
+.trash-item__main {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+
+.trash-item__main strong {
+    color: #2563eb;
+    font-size: 13px;
+}
+
+.trash-item__main span {
+    overflow: hidden;
+    color: #17243b;
+    font-size: 13px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+}
+
+.trash-item__main small {
+    color: #718096;
+    font-size: 11px;
+}
+
+.trash-item__actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.trash-empty {
+    padding: 45px 15px;
+    text-align: center;
+}
+
+.trash-empty > i {
+    color: #a0aec0;
+    font-size: 42px;
+}
+
+.trash-empty h5 {
+    margin-top: 15px;
+    color: #17243b;
+    font-weight: 800;
+}
+
+.trash-empty p {
+    color: #718096;
+    font-size: 13px;
+}
+
+@media (max-width: 767.98px) {
+    .sales-page__header-actions {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .sales-page__trash-btn {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .trash-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .trash-toolbar__actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .trash-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .trash-item__actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
+/* ==================== СОВРЕМЕННЫЕ СТИЛИ КНОПОК КОРЗИНЫ ==================== */
+
+/* Базовые улучшения для всех кнопок действий в корзине */
+.trash-toolbar__actions .btn,
+.trash-item__actions .btn,
+.sales-modal__body .d-flex.justify-content-end .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    border-width: 1.5px;
+}
+
+.trash-toolbar__actions .btn i,
+.trash-item__actions .btn i,
+.sales-modal__body .d-flex.justify-content-end .btn i {
+    font-size: 0.9rem;
+    transition: transform 0.2s ease;
+}
+
+/* --- Кнопки восстановления (Зеленые/Синие) --- */
+.trash-toolbar__actions .btn-outline-success,
+.trash-item__actions .btn-outline-primary {
+    color: #059669;
+    border-color: #bbf7d0;
+    background-color: #f0fdf4;
+}
+
+.trash-toolbar__actions .btn-outline-success:hover:not(:disabled),
+.trash-item__actions .btn-outline-primary:hover:not(:disabled) {
+    color: #ffffff;
+    background-color: #059669;
+    border-color: #059669;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(5, 150, 105, 0.25);
+}
+
+.trash-toolbar__actions .btn-outline-success:hover:not(:disabled) i,
+.trash-item__actions .btn-outline-primary:hover:not(:disabled) i {
+    transform: scale(1.15) rotate(-5deg);
+}
+
+/* --- Кнопки удаления (Красные) --- */
+.trash-toolbar__actions .btn-outline-danger,
+.trash-item__actions .btn-outline-danger {
+    color: #dc2626;
+    border-color: #fecaca;
+    background-color: #fef2f2;
+}
+
+.trash-toolbar__actions .btn-outline-danger:hover:not(:disabled),
+.trash-item__actions .btn-outline-danger:hover:not(:disabled) {
+    color: #ffffff;
+    background-color: #dc2626;
+    border-color: #dc2626;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(220, 38, 38, 0.25);
+}
+
+.trash-toolbar__actions .btn-outline-danger:hover:not(:disabled) i,
+.trash-item__actions .btn-outline-danger:hover:not(:disabled) i {
+    transform: scale(1.15);
+}
+
+/* --- Кнопки в модальных окнах подтверждения --- */
+/* Кнопка отмены */
+.sales-modal__body .d-flex.justify-content-end .btn-light {
+    background-color: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    color: #475569;
+}
+
+.sales-modal__body .d-flex.justify-content-end .btn-light:hover:not(:disabled) {
+    background-color: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #1e293b;
+    transform: translateY(-1px);
+}
+
+/* Кнопка подтверждения удаления */
+.sales-modal__body .d-flex.justify-content-end .btn-danger {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    border: none;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(220, 38, 38, 0.2);
+}
+
+.sales-modal__body .d-flex.justify-content-end .btn-danger:hover:not(:disabled) {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(220, 38, 38, 0.3);
+}
+
+.sales-modal__body .d-flex.justify-content-end .btn-danger:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.2);
+}
+
+/* --- Состояния Disabled --- */
+.trash-toolbar__actions .btn:disabled,
+.trash-item__actions .btn:disabled,
+.sales-modal__body .d-flex.justify-content-end .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+    background-color: #f1f5f9 !important;
+    color: #94a3b8 !important;
+    border-color: #e2e8f0 !important;
+}
+
+/* Адаптив для мобильных устройств */
+@media (max-width: 767.98px) {
+    .trash-toolbar__actions .btn,
+    .trash-item__actions .btn,
+    .sales-modal__body .d-flex.justify-content-end .btn {
+        padding: 10px 16px;
+        font-size: 0.9rem;
+        border-radius: 12px;
+    }
+
+    .trash-toolbar__actions {
+        gap: 10px;
+    }
+}
+
+/* ==================== СОРТИРОВКА В КОРЗИНЕ ==================== */
+.trash-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    background: #f4f7fc;
+    border: 1px solid #e9eef6;
+    border-radius: 14px;
+    flex-wrap: wrap; /* Позволяет элементам переноситься на малых экранах */
+}
+
+.trash-toolbar__sort {
+    display: flex;
+    align-items: center;
+}
+
+.trash-sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #475569;
+    background-color: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.trash-sort-btn:hover {
+    color: #2563eb;
+    border-color: #93c5fd;
+    background-color: #eff6ff;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
+}
+
+.trash-sort-btn:active {
+    transform: translateY(0);
+}
+
+.trash-sort-btn i {
+    font-size: 0.9rem;
+    transition: transform 0.2s ease;
+}
+
+.trash-sort-btn:hover i {
+    transform: scale(1.1);
+}
+
+/* Адаптив для тулбара корзины */
+@media (max-width: 767.98px) {
+    .trash-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .trash-toolbar__sort {
+        justify-content: center;
+        width: 100%;
+    }
+
+    .trash-sort-btn {
+        width: 100%;
+        justify-content: center;
+        padding: 10px 14px;
+    }
+
+    .trash-toolbar__actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
     }
 }
 </style>

@@ -25,6 +25,12 @@ use Telegram\Bot\FileUpload\InputFile;
 class SaleController extends Controller
 {
 
+    // 🔹 ВАЖНО: Модель Sale должна использовать SoftDeletes,
+    //    иначе корзина (trashed) не будет работать.
+    //    В модели Sale должно быть:
+    //    use Illuminate\Database\Eloquent\SoftDeletes;
+    //    class Sale extends Model { use SoftDeletes; }
+
     /**
      * Поиск дублирующихся сделок за период.
      *
@@ -258,6 +264,175 @@ class SaleController extends Controller
         return response()->json([
             'message' => "Сделка #{$id} удалена",
             'deleted_id' => (int) $id,
+        ]);
+    }
+
+    /**
+     * Список удалённых (в корзине) сделок.
+     */
+    public function trashed(Request $request)
+    {
+        $botUser = $request->botUser;
+
+        if (!$botUser) {
+            return response()->json([
+                'message' => 'Пользователь не авторизован'
+            ], 401);
+        }
+
+        $sales = Sale::query()
+            ->onlyTrashed()
+            ->with(['product', 'agent', 'supplier'])
+            ->orderBy('deleted_at', 'desc')
+            ->paginate($request->get('per_page', 50));
+
+        return response()->json($sales);
+    }
+
+    /**
+     * Точечное восстановление сделки из корзины.
+     */
+    public function restoreTrashed(Request $request, $id)
+    {
+        $botUser = $request->botUser;
+
+        if (!$botUser) {
+            return response()->json([
+                'message' => 'Пользователь не авторизован'
+            ], 401);
+        }
+
+        $sale = Sale::query()
+            ->onlyTrashed()
+            ->with(['product', 'agent', 'supplier'])
+            ->findOrFail($id);
+
+        $sale->restore();
+
+        UserLog::logSuper(
+            "#восстановление_сделки\nСделка #{$sale->id} восстановлена из корзины\n" .
+            $botUser->getUserTelegramLink()
+        );
+
+        return response()->json([
+            'message' => "Сделка #{$id} восстановлена",
+            'restored_id' => (int) $id,
+        ]);
+    }
+
+    /**
+     * Восстановление всех удалённых сделок.
+     */
+    public function restoreAllTrashed(Request $request)
+    {
+        $botUser = $request->botUser;
+
+        if (!$botUser) {
+            return response()->json([
+                'message' => 'Пользователь не авторизован'
+            ], 401);
+        }
+
+        $count = Sale::query()->onlyTrashed()->count();
+
+        if ($count === 0) {
+            return response()->json([
+                'message' => 'Корзина уже пуста',
+                'restored_count' => 0,
+            ]);
+        }
+
+        Sale::query()->onlyTrashed()->restore();
+
+        UserLog::logSuper(
+            "#массовое_восстановление_сделок\nВосстановлено сделок: <b>{$count}</b>\n" .
+            $botUser->getUserTelegramLink()
+        );
+
+        return response()->json([
+            'message' => "Восстановлено сделок: {$count}",
+            'restored_count' => $count,
+        ]);
+    }
+
+    /**
+     * Полное (безвозвратное) удаление сделки из корзины.
+     */
+    public function forceDeleteTrashed(Request $request, $id)
+    {
+        $botUser = $request->botUser;
+
+        if (!$botUser) {
+            return response()->json([
+                'message' => 'Пользователь не авторизован'
+            ], 401);
+        }
+
+        if ($botUser->role < RoleEnum::SUPERADMIN->value) {
+            return response()->json([
+                'message' => 'Полностью удалять сделки могут только старшие администраторы'
+            ], 403);
+        }
+
+        $sale = Sale::query()
+            ->onlyTrashed()
+            ->with(['product', 'agent', 'supplier'])
+            ->findOrFail($id);
+
+        $saleInfo = $sale->toTelegramText();
+
+        $sale->forceDelete();
+
+        UserLog::logSuper(
+            "#полное_удаление_сделки\n" .
+            $saleInfo . "\n" .
+            $botUser->getUserTelegramLink()
+        );
+
+        return response()->json([
+            'message' => "Сделка #{$id} удалена безвозвратно",
+            'deleted_id' => (int) $id,
+        ]);
+    }
+
+    /**
+     * Полная очистка корзины (безвозвратное удаление всех удалённых сделок).
+     */
+    public function emptyTrash(Request $request)
+    {
+        $botUser = $request->botUser;
+
+        if (!$botUser) {
+            return response()->json([
+                'message' => 'Пользователь не авторизован'
+            ], 401);
+        }
+
+        if ($botUser->role < RoleEnum::SUPERADMIN->value) {
+            return response()->json([
+                'message' => 'Очищать корзину могут только старшие администраторы'
+            ], 403);
+        }
+
+        $count = Sale::query()->onlyTrashed()->count();
+
+        if ($count === 0) {
+            return response()->json([
+                'message' => 'Корзина уже пуста',
+                'deleted_count' => 0,
+            ]);
+        }
+
+        Sale::query()->onlyTrashed()->forceDelete();
+
+        UserLog::logSuper(
+            "#очистка_корзины\nБезвозвратно удалено сделок: <b>{$count}</b>\n" .
+            $botUser->getUserTelegramLink()
+        );
+
+        return response()->json([
+            'message' => "Корзина очищена, удалено сделок: {$count}",
+            'deleted_count' => $count,
         ]);
     }
 

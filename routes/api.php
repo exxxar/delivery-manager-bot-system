@@ -327,6 +327,11 @@ Route::middleware(['auth:sanctum','bot.user'])->group(function(){
             Route::get('/approve/{id}', [SaleController::class, 'approve'])
                 ->middleware(["tg.role:admin"]);
 
+            Route::get('/trashed', [SaleController::class, 'trashed']);
+            Route::post('/trashed/{id}/restore', [SaleController::class, 'restoreTrashed']);
+            Route::post('/trashed/restore-all', [SaleController::class, 'restoreAllTrashed']);
+            Route::delete('/trashed/{id}/force', [SaleController::class, 'forceDeleteTrashed']);
+            Route::delete('/trashed/empty', [SaleController::class, 'emptyTrash']);
 
             // Поиск дублей
             Route::get('/duplicates', [SaleController::class, 'findDuplicates']);
