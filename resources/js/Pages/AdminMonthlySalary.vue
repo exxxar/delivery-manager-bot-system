@@ -1,4 +1,5 @@
 <template>
+    <BackBtn />
     <main class="salary-page">
         <header class="page-header">
             <div class="header-copy">
@@ -216,14 +217,14 @@
 <script>
 import {makeAxiosFactory} from '@/stores/utillites/makeAxiosFactory'
 import PercentageManager from '@/Components/Percentage/PercentageManager.vue'
-
+import BackBtn from "@/Components/BackBtn.vue";
 export default {
     name: 'AdminMonthlySalary',
     props: {
         agentId: {type: [Number, String], required: true},
     },
     components: {
-        PercentageManager
+        PercentageManager,BackBtn
     },
     data() {
         return {

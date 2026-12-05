@@ -248,30 +248,24 @@ class AdminController extends Controller
         $validated = $request->validate([
             'startDate' => ['required', 'date'],
             'endDate' => ['required', 'date', 'after_or_equal:startDate'],
-
             'selected_agents' => ['nullable', 'array'],
-            'selected_agents.*' => ['integer'],
-
+            'selected_agents.*' => ['integer', 'min:1'],
             'selected_suppliers' => ['nullable', 'array'],
-            'selected_suppliers.*' => ['integer'],
-
-            'result_type' => ['nullable', 'integer', 'in:0,1'],
+            'selected_suppliers.*' => ['integer', 'min:1'],
         ]);
 
         $fromDate = Carbon::parse($validated['startDate'])->startOfDay();
         $toDate = Carbon::parse($validated['endDate'])->endOfDay();
 
-        $service = app(SummaryAgentReportService::class);
-
-        $data = $service->build(
+        $data = app(\App\Services\Reports\SummaryAgentReportService::class)->build(
             $fromDate,
             $toDate,
             $validated['selected_agents'] ?? [],
-            $validated['selected_suppliers'] ?? [],
-            (int) ($validated['result_type'] ?? 0)
+            $validated['selected_suppliers'] ?? []
         );
 
         return response()->json($data);
     }
+
 
 }

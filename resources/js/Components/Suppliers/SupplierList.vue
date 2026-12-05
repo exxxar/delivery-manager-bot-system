@@ -96,11 +96,11 @@
                     <div class="text-muted">Общая сумма с поставщиков</div>
                     <div class="fw-bold fs-5 text-success">{{ formatMoney(suppliersStore.stats.total_turnover) }}</div>
                 </div>
-<!--                <div class="col-6 col-md">
-                    <div class="text-muted">После налога 6%</div>
-                    <div class="fw-bold fs-5 text-primary">{{ formatMoney(suppliersStore.stats.total_turnover_after_tax) }}</div>
-                    <small class="text-muted">Налог: {{ formatMoney(Number(suppliersStore.stats.total_turnover || 0) * 0.06) }}</small>
-                </div>-->
+                <!--                <div class="col-6 col-md">
+                                    <div class="text-muted">После налога 6%</div>
+                                    <div class="fw-bold fs-5 text-primary">{{ formatMoney(suppliersStore.stats.total_turnover_after_tax) }}</div>
+                                    <small class="text-muted">Налог: {{ formatMoney(Number(suppliersStore.stats.total_turnover || 0) * 0.06) }}</small>
+                                </div>-->
                 <div class="col-6 col-md">
                     <div class="text-muted">Всего сделок</div>
                     <div class="fw-bold fs-5">{{ suppliersStore.stats.total_sales_count ?? 0 }}</div>
@@ -368,14 +368,37 @@
                                         <thead class="table-light">
                                         <tr>
                                             <th scope="col">№ сделки</th>
+                                            <th scope="col">Дата доставки</th>
+                                            <th scope="col">Агент / кто оформил</th>
                                             <th scope="col" class="text-end">Сумма</th>
                                             <th scope="col">Тип оплаты</th>
                                         </tr>
                                         </thead>
                                         <tbody>
                                         <tr v-for="sale in suppliersStore.supplierSales" :key="sale.id">
-                                            <td class="fw-semibold">
+                                            <td class="fw-semibold text-nowrap">
                                                 #{{ sale.id }}
+                                            </td>
+                                            <td class="text-nowrap">
+                                                <span class="fw-semibold">
+                                                    {{ formatSaleDate(sale.actual_delivery_date) }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div class="fw-semibold">
+                                                    {{ sale.agent?.name || 'Агент не указан' }}
+                                                </div>
+                                                <a
+                                                    v-if="sale.agent?.phone"
+                                                    :href="`tel:${String(sale.agent.phone).replace(/[^+\\d]/g, '')}`"
+                                                    class="small text-muted text-decoration-none"
+                                                >
+                                                    <i class="fa-solid fa-phone me-1"></i>
+                                                    {{ sale.agent.phone }}
+                                                </a>
+                                                <span v-else class="small text-muted">
+                                                    Телефон не указан
+                                                </span>
                                             </td>
                                             <td class="text-end text-nowrap fw-semibold">
                                                 {{ formatMoney(sale.total_price) }}
@@ -1067,6 +1090,20 @@ export default {
             return new Intl.NumberFormat('ru-RU').format(value || 0) + ' ₽'
         },
 
+        formatSaleDate(value) {
+            if (!value) return '—'
+
+            const date = new Date(value)
+            if (Number.isNaN(date.getTime())) {
+                const parts = String(value).slice(0, 10).split('-')
+                return parts.length === 3
+                    ? `${parts[2]}.${parts[1]}.${parts[0]}`
+                    : String(value)
+            }
+
+            return date.toLocaleDateString('ru-RU')
+        },
+
         formatPercent(value) {
             const percent = Number(value || 0)
             return `${new Intl.NumberFormat('ru-RU', {
@@ -1149,6 +1186,14 @@ export default {
 
 .supplier-sales-table th {
     white-space: nowrap;
+}
+
+.supplier-sales-table td {
+    min-width: 105px;
+}
+
+.supplier-sales-table td:nth-child(3) {
+    min-width: 180px;
 }
 
 @media (max-width: 575.98px) {
@@ -1740,3 +1785,4 @@ export default {
     }
 }
 </style>
+

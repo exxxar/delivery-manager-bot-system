@@ -6,6 +6,7 @@ use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AgentLoginLinkController;
 use App\Http\Controllers\AgentPasswordController;
 use App\Http\Controllers\AgentSalaryController;
+use App\Http\Controllers\Api\DuplicateProductsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BirthdayController;
 use App\Http\Controllers\CustomerController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\SupplierInviteController;
 use App\Http\Controllers\SupplierSalaryController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserSettingsController;
+use App\Http\Controllers\VoiceTaskController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -93,6 +95,7 @@ Route::middleware(['auth:sanctum','bot.user'])->group(function(){
 
     Route::post('/users/{id}/create-agent-profile', [\App\Http\Controllers\UserController::class, 'createAgentProfile']);
 
+    Route::post('/voice-task', [VoiceTaskController::class, 'transcribe']);
 
     Route::post(
         '/agents/{agentId}/reset-password',
@@ -261,6 +264,17 @@ Route::middleware(['auth:sanctum','bot.user'])->group(function(){
             Route::get('/', [ProductController::class, 'index']);
             // Создать новый продукт
             Route::post('/', [ProductController::class, 'store']);
+
+            Route::get(
+                '/duplicates',
+                [DuplicateProductsController::class, 'index']
+            );
+
+            Route::delete(
+                '/{id}/duplicates',
+                [DuplicateProductsController::class, 'destroy']
+            );
+
             // Получить конкретный продукт по ID
             Route::get('/{id}', [ProductController::class, 'show']);
             // Обновить данные продукта

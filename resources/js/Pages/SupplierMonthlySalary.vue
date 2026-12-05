@@ -1,4 +1,5 @@
 <template>
+    <BackBtn/>
     <main class="salary-page">
         <header class="page-header">
             <div class="header-copy">
@@ -145,11 +146,14 @@
 
 <script>
 import { makeAxiosFactory } from '@/stores/utillites/makeAxiosFactory'
-
+import BackBtn from "@/Components/BackBtn.vue";
 export default {
     name: 'SupplierMonthlySalary',
     props: {
         supplierId: { type: [Number, String], required: true },
+    },
+    components:{
+        BackBtn
     },
     data() {
         return {

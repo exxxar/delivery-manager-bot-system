@@ -57,10 +57,72 @@
                 </div>
             </div>
 
+            <div class="report-filters__select-grid">
+                <div class="report-date-field">
+                    <label class="report-date-field__label" for="report-agents">
+                        <span>Админы</span>
+                        <span class="report-date-field__hint">НЕОБЯЗАТЕЛЬНО</span>
+                    </label>
+                    <select
+                        id="report-agents"
+                        v-model="localFilters.selected_agents"
+                        class="form-select report-filters__multi-select"
+                        multiple
+                        :disabled="loading"
+                    >
+                        <option v-for="agent in agents" :key="agent.id" :value="Number(agent.id)">
+                            {{ agent.name }} (#{{ agent.id }})
+                        </option>
+                    </select>
+                    <div class="report-filters__select-footer">
+                        <small class="report-filters__select-hint">Если ничего не выбрано — все активные админы.</small>
+                        <button
+                            type="button"
+                            class="report-filters__clear-selection"
+                            :disabled="loading || !localFilters.selected_agents.length"
+                            @click="clearSelection('selected_agents')"
+                        >
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            Снять выделение
+                        </button>
+                    </div>
+                </div>
+
+                <div class="report-date-field">
+                    <label class="report-date-field__label" for="report-suppliers">
+                        <span>Поставщики</span>
+                        <span class="report-date-field__hint">НЕОБЯЗАТЕЛЬНО</span>
+                    </label>
+                    <select
+                        id="report-suppliers"
+                        v-model="localFilters.selected_suppliers"
+                        class="form-select report-filters__multi-select"
+                        multiple
+                        :disabled="loading"
+                    >
+                        <option v-for="supplier in suppliers" :key="supplier.id" :value="Number(supplier.id)">
+                            {{ supplier.name }}
+                        </option>
+                    </select>
+                    <div class="report-filters__select-footer">
+                        <small class="report-filters__select-hint">Если ничего не выбрано — все активные поставщики.</small>
+                        <button
+                            type="button"
+                            class="report-filters__clear-selection"
+                            :disabled="loading || !localFilters.selected_suppliers.length"
+                            @click="clearSelection('selected_suppliers')"
+                        >
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            Снять выделение
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <div class="report-filters__bottom">
                 <div class="report-filters__note">
                     <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                    <span>Агенты и поставщики с активными продажами будут добавлены автоматически.</span>
+                    <span>Если не выбирать конкретных админов и поставщиков, отчёт включает всех активных за период.</span>
                 </div>
 
                 <div class="report-filters__actions">
@@ -105,13 +167,19 @@ export default {
     props: {
         filters: { type: Object, required: true },
         loading: { type: Boolean, default: false },
+        agents: { type: Array, default: () => [] },
+        suppliers: { type: Array, default: () => [] },
     },
 
     emits: ['submit', 'reset', 'update:filters'],
 
     data() {
         return {
-            localFilters: { ...this.filters },
+            localFilters: {
+                selected_agents: [],
+                selected_suppliers: [],
+                ...this.filters,
+            },
         }
     },
 
@@ -137,15 +205,27 @@ export default {
         filters: {
             deep: true,
             handler(value) {
-                this.localFilters = { ...value }
+                this.localFilters = {
+                    selected_agents: [],
+                    selected_suppliers: [],
+                    ...value,
+                }
             },
         },
     },
 
     methods: {
+        clearSelection(field) {
+            this.localFilters[field] = []
+        },
+
         submit() {
             if (!this.isValid) return
-            this.$emit('update:filters', { ...this.localFilters })
+            this.$emit('update:filters', {
+                ...this.localFilters,
+                selected_agents: (this.localFilters.selected_agents || []).map(Number),
+                selected_suppliers: (this.localFilters.selected_suppliers || []).map(Number),
+            })
             this.$emit('submit')
         },
     },
@@ -421,6 +501,69 @@ export default {
     opacity: 0;
 }
 
+.report-filters__select-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+    max-width: 980px;
+}
+
+.report-filters__multi-select {
+    min-height: 132px;
+    border: 1px solid #dfe6f0;
+    border-radius: 12px;
+    color: #263750;
+    background-color: #fff;
+    font-size: .86rem;
+}
+
+.report-filters__multi-select:focus {
+    border-color: #6b91d2;
+    box-shadow: 0 0 0 4px rgba(65, 111, 190, .11);
+}
+
+.report-filters__select-footer {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: wrap;
+}
+
+.report-filters__select-hint {
+    display: block;
+    margin-top: .4rem;
+    color: #8290a4;
+    font-size: .72rem;
+}
+
+.report-filters__clear-selection {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    margin-top: .3rem;
+    padding: .25rem .45rem;
+    border: 0;
+    border-radius: 6px;
+    color: #6f7f96;
+    background: transparent;
+    font-size: .72rem;
+    font-weight: 650;
+    cursor: pointer;
+    transition: color .16s ease, background .16s ease;
+}
+
+.report-filters__clear-selection:not(:disabled):hover {
+    color: #b54747;
+    background: #fff1f1;
+}
+
+.report-filters__clear-selection:disabled {
+    cursor: not-allowed;
+    opacity: .4;
+}
+
 @media (max-width: 767.98px) {
     .report-filters__top {
         flex-direction: column;
@@ -431,7 +574,8 @@ export default {
         padding: 1rem;
     }
 
-    .report-filters__date-grid {
+    .report-filters__date-grid,
+    .report-filters__select-grid {
         grid-template-columns: 1fr;
         gap: .85rem;
     }
@@ -467,3 +611,4 @@ export default {
     }
 }
 </style>
+

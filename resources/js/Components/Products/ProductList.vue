@@ -31,6 +31,9 @@ import ProductSimpleForm from "@/Components/Products/ProductSimpleForm.vue";
             </form>
         </div>
 
+        <!-- Поиск дублирующихся товаров -->
+        <DuplicateProducts :can-delete="(user?.role || 0) >= 3"/>
+
         <div v-if="!forSelect" class="filter-panel">
             <ProductFilter @apply-filters="applyFilters" />
         </div>
@@ -209,10 +212,10 @@ import { useProductsStore } from "@/stores/products";
 import { useModalStore } from "@/stores/utillites/useConfitmModalStore";
 import { useUsersStore } from "@/stores/users";
 import debounce from 'lodash.debounce'
-
+import DuplicateProducts from './DuplicateProducts.vue'
 export default {
     name: 'ProductList',
-    components: { ProductForm, ProductCard },
+    components: { ProductForm, ProductCard,DuplicateProducts },
     props: ["forSelect", "filters"],
     emits: ['select'],
     data() {

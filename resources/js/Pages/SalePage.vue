@@ -7,10 +7,11 @@ import AgentInfo from "@/Components/Agents/AgentInfo.vue";
 </script>
 
 <template>
+    <BackBtn />
     <main class="sales-page">
         <div class="container-fluid sales-page__container">
             <div class="sales-page__topbar">
-                <BackBtn />
+
 
                 <div class="sales-page__eyebrow">
                     <span class="sales-page__eyebrow-icon">

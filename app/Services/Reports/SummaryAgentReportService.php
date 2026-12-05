@@ -6,64 +6,95 @@ use App\Enums\RoleEnum;
 use App\Facades\BusinessLogicFacade;
 use App\Models\Agent;
 use App\Models\Product;
-use App\Models\Sale;
 use App\Models\Supplier;
 use Carbon\Carbon;
 
-/**
- * Формирует JSON-данные сводного отчёта по активным агентам и поставщикам.
- * Активность определяется по завершённым продажам за переданный период.
- */
 class SummaryAgentReportService
 {
     public function build(
         Carbon $fromDate,
-        Carbon $toDate
+        Carbon $toDate,
+        array $selectedAgents = [],
+        array $selectedSuppliers = []
     ): array {
         $from = $fromDate->copy()->startOfDay();
         $to = $toDate->copy()->endOfDay();
 
-        // Единые условия активности: завершённая продажа с фактической датой доставки в периоде.
+        $selectedAgents = collect($selectedAgents)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $selectedSuppliers = collect($selectedSuppliers)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
         $activeSales = static function ($query) use ($from, $to): void {
             $query
                 ->where('status', 'completed')
                 ->whereBetween('actual_delivery_date', [$from, $to]);
         };
 
-        // Активные агенты. Тестовые агенты исключаются независимо от количества продаж.
-        $agents = Agent::query()
-            ->with([
-                'user:id,name,fio_from_telegram,percent',
-                'percentages.user',
-            ])
+        // Справочник агентов для фильтра — все активные агенты периода.
+        $agentOptions = Agent::query()
+            ->with(['user:id,name,fio_from_telegram,percent'])
             ->withCount(['sales as report_sales_count' => $activeSales])
             ->having('report_sales_count', '>', 0)
             ->where('is_test', false)
-            ->whereHas('user', function ($query) {
-                $query->where('role', RoleEnum::AGENT->value);
-            })
+            ->whereHas('user', fn ($query) => $query->where('role', RoleEnum::AGENT->value))
             ->orderBy('name')
-            ->get();
+            ->get(['id', 'name', 'user_id']);
 
-        // Активные поставщики определяются по всем продажам за период,
-        // без ограничения продажами текущего пользователя.
-        $suppliers = Supplier::query()
+        // Справочник поставщиков для фильтра — все активные поставщики периода.
+        $supplierOptions = Supplier::query()
             ->whereHas('sales', $activeSales)
             ->orderBy('name')
             ->get(['id', 'name', 'birthday', 'phone']);
 
-        $activeSupplierIds = $suppliers->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $activeSupplierIds = $supplierOptions->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        // Если поставщики выбраны — используем только их; пустой выбор означает «все».
+        $supplierIdsForReport = !empty($selectedSuppliers)
+            ? array_values(array_intersect($activeSupplierIds, $selectedSuppliers))
+            : $activeSupplierIds;
+
+        $agentsQuery = Agent::query()
+            ->with([
+                'user:id,name,fio_from_telegram,percent',
+                'percentages.user',
+            ])
+            ->withCount(['sales as report_sales_count' => function ($query) use ($activeSales, $selectedSuppliers) {
+                $activeSales($query);
+                if (!empty($selectedSuppliers)) {
+                    $query->whereIn('supplier_id', $selectedSuppliers);
+                }
+            }])
+            ->having('report_sales_count', '>', 0)
+            ->where('is_test', false)
+            ->whereHas('user', fn ($query) => $query->where('role', RoleEnum::AGENT->value));
+
+        if (!empty($selectedAgents)) {
+            $agentsQuery->whereIn('id', $selectedAgents);
+        }
+
+        $agents = $agentsQuery->orderBy('name')->get();
+
+        $suppliers = $supplierOptions
+            ->when(!empty($selectedSuppliers), fn ($items) => $items->whereIn('id', $selectedSuppliers))
+            ->values();
 
         $agentReports = [];
         foreach ($agents as $agent) {
-            // Расчёты остаются в существующей бизнес-логике проекта.
-            // Пустой список поставщиков сохраняет поведение полного Excel-отчёта:
-            // учитываются все завершённые продажи агента за период.
             $data = BusinessLogicFacade::method()->getAdminsMonthlyByAgentRevenue(
                 $agent,
                 $from,
                 $to,
-                []
+                $selectedSuppliers
             );
 
             $agentReports[] = [
@@ -81,12 +112,11 @@ class SummaryAgentReportService
         $summarySheet = $this->buildSummarySheet($agentReports);
         $summary = $this->buildGlobalSummary($agentReports);
 
-        // Товары только тех поставщиков, которые активны за период.
-        $products = empty($activeSupplierIds)
+        $products = empty($supplierIdsForReport)
             ? collect()
             : Product::query()
                 ->with(['category', 'supplier'])
-                ->whereIn('supplier_id', $activeSupplierIds)
+                ->whereIn('supplier_id', $supplierIdsForReport)
                 ->orderBy('name')
                 ->get();
 
@@ -98,8 +128,22 @@ class SummaryAgentReportService
             'agents' => $agentReports,
             'summary' => $summary,
             'summary_sheet' => $summarySheet,
-            'suppliers' => $suppliers->values(),
+            'suppliers' => $suppliers,
             'products' => $products->values(),
+            'filter_options' => [
+                'agents' => $agentOptions->map(fn ($agent) => [
+                    'id' => (int) $agent->id,
+                    'name' => $agent->name,
+                ])->values(),
+                'suppliers' => $supplierOptions->map(fn ($supplier) => [
+                    'id' => (int) $supplier->id,
+                    'name' => $supplier->name,
+                ])->values(),
+            ],
+            'selected_filters' => [
+                'agents' => $selectedAgents,
+                'suppliers' => $selectedSuppliers,
+            ],
             'counts' => [
                 'agents' => count($agentReports),
                 'suppliers' => $suppliers->count(),
@@ -173,7 +217,10 @@ class SummaryAgentReportService
             $taxPercent = (float) ($summary['tax_percent'] ?? env('TAX_PERCENT', 6));
             $rewardTax = round($rewardGross * $taxPercent / 100, 2);
             $revenueGross = (float) ($summary['revenue_total'] ?? 0);
-            $revenueTax = round($revenueGross * $taxPercent / 100, 2);
+            // Берём фактически рассчитанную сумму после налога из бизнес-логики.
+            $revenueAfterTax = (float) ($summary['revenue_without_tax_total'] ?? 0);
+            $revenueTax = max(0.0, $revenueGross - $revenueAfterTax);
+
             $adminIncomeDetails = [];
             foreach (($report['admins'] ?? []) as $admin) {
                 $adminId = (int) ($admin['admin_id'] ?? 0);
@@ -195,8 +242,8 @@ class SummaryAgentReportService
                 'total_sales' => (float) ($summary['total_sales'] ?? 0),
                 'revenue_total' => $revenueGross,
                 'revenue_tax_amount' => $revenueTax,
-                'revenue_after_tax' => $revenueGross - $revenueTax,
-                'revenue_without_tax_total' => (float) ($summary['revenue_without_tax_total'] ?? 0),
+                'revenue_after_tax' => $revenueAfterTax,
+                'revenue_without_tax_total' => $revenueAfterTax,
                 'agent_reward' => $rewardGross,
                 'agent_reward_tax' => $rewardTax,
                 'agent_reward_after_tax' => $rewardGross - $rewardTax,
@@ -208,7 +255,6 @@ class SummaryAgentReportService
             $rows[] = $row;
 
             $totals['total_sales'] += $row['total_sales'];
-            // Сохраняем смысл поля, используемого старым сводным листом Excel.
             $totals['after_tax'] += (float) ($summary['after_tax'] ?? 0);
             $totals['revenue_without_tax_total'] += $row['revenue_without_tax_total'];
             $totals['revenue_total'] += $row['revenue_total'];
@@ -257,12 +303,13 @@ class SummaryAgentReportService
             'transfer_from_after_tax' => 0.0,
         ];
 
-        // Ставка налога едина для отчёта и берётся из той же бизнес-логики,
-        // которая рассчитывает налог по каждому агенту.
-        $summary['tax_percent'] = (float) ($agentReports[0]['summary']['tax_percent'] ?? env('TAX_PERCENT', 6));
+        $taxRates = [];
 
         foreach ($agentReports as $report) {
             $agentSummary = $report['summary'] ?? [];
+            $taxPercent = (float) ($agentSummary['tax_percent'] ?? env('TAX_PERCENT', 6));
+            $taxRates[] = $taxPercent;
+
             foreach ([
                          'total_sales', 'total_reward', 'tax_amount', 'after_tax',
                          'revenue_total', 'revenue_without_tax_total',
@@ -270,18 +317,25 @@ class SummaryAgentReportService
                      ] as $key) {
                 $summary[$key] += (float) ($agentSummary[$key] ?? 0);
             }
+
             $rewardGross = (float) ($agentSummary['total_reward'] ?? $report['agent']['reward'] ?? 0);
-            $rewardTax = round($rewardGross * $summary['tax_percent'] / 100, 2);
+            $rewardTax = round($rewardGross * $taxPercent / 100, 2);
             $summary['total_reward_tax'] += $rewardTax;
-            $summary['total_reward_after_tax'] += ($rewardGross - $rewardTax);
+            $summary['total_reward_after_tax'] += $rewardGross - $rewardTax;
 
             $revenueGross = (float) ($agentSummary['revenue_total'] ?? 0);
-            $revenueTax = round($revenueGross * $summary['tax_percent'] / 100, 2);
-            $summary['revenue_tax_amount'] += $revenueTax;
-            $summary['revenue_after_tax'] += ($revenueGross - $revenueTax);
+            $revenueAfterTax = (float) ($agentSummary['revenue_without_tax_total'] ?? 0);
+            $summary['revenue_tax_amount'] += max(0.0, $revenueGross - $revenueAfterTax);
+            $summary['revenue_after_tax'] += $revenueAfterTax;
 
             $summary['agent_salary'] += (float) ($report['agent']['salary'] ?? 0);
         }
+
+        $uniqueRates = array_values(array_unique($taxRates));
+        $summary['tax_percent'] = count($uniqueRates) === 1
+            ? ($uniqueRates[0] ?? (float) env('TAX_PERCENT', 6))
+            : null;
+        $summary['tax_rates'] = $uniqueRates;
 
         return $summary;
     }

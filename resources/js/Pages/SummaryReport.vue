@@ -1,4 +1,5 @@
 <template>
+    <BackBtn></BackBtn>
     <main class="container-fluid py-4 report-page">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
             <div>
@@ -23,6 +24,8 @@
         <ReportFilters
             :filters="store.filters"
             :loading="store.loading"
+            :agents="store.report?.filter_options?.agents || []"
+            :suppliers="store.report?.filter_options?.suppliers || []"
             @update:filters="updateFilters"
             @submit="fetchReport"
             @reset="resetFilters"
@@ -115,7 +118,7 @@
                             <tr>
                                 <th>Админ</th>
                                 <th class="text-end">Оборот</th>
-                                <th class="text-end">Выручка после налога (6%)</th>
+                                <th class="text-end">Выручка после налога</th>
                                 <th class="text-end">Вознаграждение до налога</th>
                                 <th class="text-end">Налог с вознаграждения</th>
                                 <th class="text-end">К выплате админу</th>
@@ -221,7 +224,7 @@
                                 <span>Выручка</span><strong>{{ money(agentReport.summary?.revenue_total) }}</strong>
                             </div>
                             <div class="col-6 col-lg-3">
-                                <span>Налог с выручки ({{ taxPercent }}%)</span><strong class="text-warning">{{ money(revenueTax(agentReport)) }}</strong>
+                                <span>Налог с выручки ({{ agentTaxPercent(agentReport) }}%)</span><strong class="text-warning">{{ money(revenueTax(agentReport)) }}</strong>
                             </div>
                             <div class="col-6 col-lg-3">
                                 <span>После налога</span><strong>{{ money(revenueAfterTax(agentReport)) }}</strong>
@@ -230,7 +233,7 @@
                                 <span>Вознаграждение до налога</span><strong>{{ money(agentReport.summary?.total_reward ?? agentReport.agent?.reward) }}</strong>
                             </div>
                             <div class="col-6 col-lg-3">
-                                <span>Налог с вознаграждения ({{ taxPercent }}%)</span><strong class="text-warning">{{ money(rewardTax(agentReport)) }}</strong>
+                                <span>Налог с вознаграждения ({{ agentTaxPercent(agentReport) }}%)</span><strong class="text-warning">{{ money(rewardTax(agentReport)) }}</strong>
                             </div>
                             <div class="col-6 col-lg-3">
                                 <span>К выплате админу</span><strong>{{ money(rewardAfterTax(agentReport)) }}</strong>
@@ -400,12 +403,12 @@
 <script>
 import { useReportsStore } from '@/stores/reports/reports'
 import ReportFilters from '@/components/Reports/ReportFilters.vue'
-
+import BackBtn from "@/Components/BackBtn.vue";
 export default {
     name: 'SummaryReport',
 
     components: {
-        ReportFilters,
+        ReportFilters, BackBtn
     },
 
     data() {
@@ -424,7 +427,12 @@ export default {
         },
 
         taxPercent() {
-            return Number(this.store.report?.summary?.tax_percent ?? 6)
+            const summary = this.store.report?.summary || {}
+            if (summary.tax_percent !== null && summary.tax_percent !== undefined) {
+                return Number(summary.tax_percent)
+            }
+            const rates = summary.tax_rates || []
+            return rates.length ? rates.join(' / ') : 6
         },
 
         summaryCards() {
@@ -477,19 +485,23 @@ export default {
             return this.store.report?.summary?.[key] ?? 0
         },
 
+        agentTaxPercent(agentReport) {
+            return Number(agentReport?.summary?.tax_percent ?? this.taxPercent ?? 6)
+        },
+
         revenueTax(agentReport) {
             const gross = Number(agentReport?.summary?.revenue_total ?? 0)
-            return Math.round((gross * this.taxPercent / 100) * 100) / 100
+            const afterTax = Number(agentReport?.summary?.revenue_without_tax_total ?? 0)
+            return Math.max(0, Math.round((gross - afterTax) * 100) / 100)
         },
 
         revenueAfterTax(agentReport) {
-            const gross = Number(agentReport?.summary?.revenue_total ?? 0)
-            return gross - this.revenueTax(agentReport)
+            return Number(agentReport?.summary?.revenue_without_tax_total ?? 0)
         },
 
         rewardTax(agentReport) {
             const gross = Number(agentReport?.summary?.total_reward ?? agentReport?.agent?.reward ?? 0)
-            return Math.round((gross * this.taxPercent / 100) * 100) / 100
+            return Math.round((gross * this.agentTaxPercent(agentReport) / 100) * 100) / 100
         },
 
         rewardAfterTax(agentReport) {
@@ -641,3 +653,4 @@ export default {
     .report-agent-card { padding: .8rem; }
 }
 </style>
+

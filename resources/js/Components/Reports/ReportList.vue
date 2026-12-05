@@ -11,15 +11,39 @@
                 </div>
             </div>
 
-            <div class="reports-count" v-if="reportsStore.items.length > 0">
-                <i class="fa-solid fa-folder-open"></i>
-                <span>{{ reportsStore.items.length }} в списке</span>
+            <div class="reports-header-actions">
+                <div class="reports-count" v-if="reportItems.length > 0">
+                    <i class="fa-solid fa-folder-open"></i>
+                    <span>{{ reportItems.length }} в списке</span>
+                </div>
+
+                <button
+                    type="button"
+                    class="reports-refresh-button"
+                    :disabled="reportsStore.loading"
+                    @click="fetchData(currentPage)"
+                >
+                    <i class="fa-solid fa-rotate" :class="{ 'fa-spin': reportsStore.loading }"></i>
+                    <span>Обновить</span>
+                </button>
             </div>
         </header>
 
         <div v-if="reportsStore.error" class="reports-alert reports-alert-error" role="alert">
             <i class="fa-solid fa-circle-exclamation"></i>
-            <span>{{ reportsStore.error }}</span>
+            <div class="reports-alert-content">
+                <strong>Не удалось загрузить отчёты</strong>
+                <span>{{ reportsStore.error }}</span>
+            </div>
+            <button
+                type="button"
+                class="reports-retry-button"
+                :disabled="reportsStore.loading"
+                @click="fetchData(currentPage)"
+            >
+                <i class="fa-solid fa-rotate"></i>
+                Повторить
+            </button>
         </div>
 
         <div v-if="reportsStore.loading" class="reports-loading" role="status">
@@ -27,9 +51,9 @@
             <span>Загружаем отчёты...</span>
         </div>
 
-        <div v-else-if="reportsStore.items.length > 0" class="reports-grid">
+        <div v-else-if="reportItems.length > 0" class="reports-grid">
             <article
-                v-for="report in reportsStore.items"
+                v-for="report in reportItems"
                 :key="report.id"
                 class="report-card"
             >
@@ -125,6 +149,7 @@
 
                     <div class="report-link-controls">
                         <a
+                            v-if="getFileUrl(report)"
                             :href="getFileUrl(report)"
                             target="_blank"
                             rel="noopener noreferrer"
@@ -133,11 +158,15 @@
                         >
                             {{ getFileUrl(report) }}
                         </a>
+                        <span v-else class="report-file-link report-file-link-missing">
+                            Ссылка на файл отсутствует
+                        </span>
 
                         <button
                             type="button"
                             class="copy-link-button"
                             :class="{ copied: copiedId === report.id }"
+                            :disabled="!getFileUrl(report)"
                             @click="copyFileUrl(report)"
                             :title="copiedId === report.id ? 'Скопировано!' : 'Скопировать ссылку'"
                         >
@@ -149,7 +178,7 @@
             </article>
         </div>
 
-        <div v-else class="reports-empty">
+        <div v-else-if="!reportsStore.error" class="reports-empty">
             <div class="empty-icon">
                 <i class="fa-solid fa-folder-open"></i>
             </div>
@@ -180,18 +209,60 @@ export default {
             reportsStore: useReportsStore(),
             modalStore: useModalStore(),
             alertStore: useAlertStore(),
-            copiedId: null, // ID отчёта, ссылку на который только что скопировали
+            copiedId: null,
+            currentPage: 1,
         }
+    },
+    computed: {
+        reportItems() {
+            return Array.isArray(this.reportsStore?.items) ? this.reportsStore.items : []
+        },
     },
     created() {
         this.fetchData()
     },
     methods: {
         async fetchData(page = 1) {
-            await this.reportsStore.fetchAll(page)
+            const safePage = Number.isFinite(Number(page)) && Number(page) > 0
+                ? Math.floor(Number(page))
+                : 1
+
+            this.currentPage = safePage
+            try {
+                if (typeof this.reportsStore.fetchAll !== 'function') {
+                    throw new Error('В подключённом store отчётов отсутствует метод fetchAll. Проверьте файл и ID Pinia-store.')
+                }
+                await this.reportsStore.fetchAll(safePage)
+            } catch (error) {
+                console.error('Ошибка загрузки списка отчётов:', error)
+                this.alertStore.show(error?.message || 'Не удалось загрузить отчёты', 'error')
+            }
         },
         async fetchDataByUrl(url) {
-            await this.reportsStore.fetchByUrl(url)
+            if (!url || typeof url !== 'string') {
+                console.warn('Некорректная ссылка пагинации отчётов:', url)
+                return
+            }
+
+            // Сохраняем номер страницы для кнопки повторной загрузки.
+            try {
+                const parsedUrl = new URL(url, window.location.origin)
+                const page = Number(parsedUrl.searchParams.get('page') || 1)
+                this.currentPage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1
+            } catch (e) {
+                console.error('Не удалось разобрать ссылку пагинации:', e)
+                return
+            }
+
+            try {
+                if (typeof this.reportsStore.fetchByUrl !== 'function') {
+                    throw new Error('В подключённом store отчётов отсутствует метод fetchByUrl.')
+                }
+                await this.reportsStore.fetchByUrl(url)
+            } catch (error) {
+                console.error('Ошибка перехода по страницам отчётов:', error)
+                this.alertStore.show(error?.message || 'Не удалось загрузить страницу отчётов', 'error')
+            }
         },
 
         /**
@@ -199,13 +270,19 @@ export default {
          * Пример: https://domain.com/storage/app/exports/file.xlsx
          */
         getFileUrl(report) {
-            if (!report.file_path) return '#'
+            if (!report || typeof report.file_path !== 'string' || !report.file_path.trim()) {
+                return null
+            }
 
-            // Кодируем путь, чтобы кириллица и пробелы отображались корректно
-            const basePath = '/storage/app/'
-            const encodedPath = encodeURI(report.file_path)
+            // Не допускаем внешние URL и переходы по ../ в пути к файлу.
+            const filePath = report.file_path.trim().replace(/^\/+/, '')
+            if (/^(https?:)?\/\//i.test(filePath) || filePath.split('/').includes('..')) {
+                console.warn('Некорректный путь к отчёту:', report.id, report.file_path)
+                return null
+            }
 
-            return window.location.origin + basePath + encodedPath
+            const encodedPath = filePath.split('/').map(segment => encodeURIComponent(segment)).join('/')
+            return `${window.location.origin}/storage/app/${encodedPath}`
         },
 
         /**
@@ -214,13 +291,19 @@ export default {
         async copyFileUrl(report) {
             const url = this.getFileUrl(report)
 
+            if (!url) {
+                this.alertStore.show('У этого отчёта отсутствует корректная ссылка на файл', 'error')
+                return
+            }
+
             try {
                 // Современный способ
                 if (navigator.clipboard && window.isSecureContext) {
                     await navigator.clipboard.writeText(url)
                 } else {
                     // Fallback для старых браузеров / http
-                    this.fallbackCopy(url)
+                    const copied = this.fallbackCopy(url)
+                    if (!copied) throw new Error('Браузер не разрешил копирование')
                 }
 
                 // Показываем индикатор "Скопировано"
@@ -295,6 +378,7 @@ export default {
         formatDate(dateString) {
             if (!dateString) return '-'
             const date = new Date(dateString)
+            if (Number.isNaN(date.getTime())) return '-'
             return date.toLocaleDateString('ru-RU')
         }
     }
@@ -354,6 +438,54 @@ export default {
     color: var(--reports-muted);
     font-size: 14px;
     line-height: 1.5;
+}
+
+.reports-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.reports-refresh-button,
+.reports-retry-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 8px 12px;
+    color: var(--reports-blue);
+    background: #fff;
+    border: 1px solid #d6e1f8;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.reports-refresh-button:disabled,
+.reports-retry-button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.reports-alert-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.reports-alert-content strong {
+    color: #a92335;
+}
+
+.reports-file-link-missing,
+.report-file-link-missing {
+    color: #a92335;
+    font-family: inherit;
+    white-space: normal;
 }
 
 .reports-count {
@@ -779,8 +911,22 @@ export default {
         font-size: 12px;
     }
 
-    .reports-count {
+    .reports-header-actions {
+        width: 100%;
         margin-left: 59px;
+        flex-wrap: wrap;
+    }
+
+    .reports-count {
+        margin-left: 0;
+    }
+
+    .reports-alert {
+        flex-wrap: wrap;
+    }
+
+    .reports-retry-button {
+        margin-left: 28px;
     }
 
     .report-card {
