@@ -178,7 +178,7 @@ export default {
             this.deletingId = product.id
 
             try {
-                await axios.delete(`/api/v1/products/${product.id}/duplicates`)
+                await axios.delete(`/api/products/${product.id}/duplicates`)
 
                 // Удаляем товар из текущего результата
                 group.products = group.products.filter(

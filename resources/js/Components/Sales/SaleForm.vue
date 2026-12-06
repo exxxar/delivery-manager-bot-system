@@ -26,6 +26,12 @@ const today = new Date().toISOString().split('T')[0]
         </div>
 
         <template v-if="tab==='main'">
+            <SaleDrafts
+                v-if="!isEdit"
+                ref="saleDraftsRef"
+                @select="openDraftInForm"
+            />
+
             <header class="sale-form__header">
                 <div class="sale-form__header-icon">
                     <i class="fa-solid fa-file-circle-plus"></i>
@@ -206,25 +212,25 @@ const today = new Date().toISOString().split('T')[0]
         </template>
 
         <template v-if="tab==='agent'">
-            <button @click="tab='main'" class="btn btn-light text-secondary mb-3"
+            <button type="button" @click="tab='main'" class="btn btn-light text-secondary mb-3"
                     style="position: sticky; top:0; z-index: 100;">Назад</button>
             <AgentList :for-select="true" @select="selectAgent"/>
         </template>
 
         <template v-if="tab==='customer'">
-            <button @click="tab='main'" class="btn btn-light text-secondary mb-3"
+            <button type="button" @click="tab='main'" class="btn btn-light text-secondary mb-3"
                     style="position: sticky; top:0; z-index: 100;">Назад</button>
             <CustomerList :for-select="true" @select="selectCustomer"/>
         </template>
 
         <template v-if="tab==='supplier'">
-            <button @click="tab='main'" class="btn btn-light text-secondary mb-3"
+            <button type="button" @click="tab='main'" class="btn btn-light text-secondary mb-3"
                     style="position: sticky; top:0; z-index: 100;">Назад</button>
             <SupplierListGroup :for-select="true" @select="selectSupplier"/>
         </template>
 
         <template v-if="tab==='product'">
-            <button @click="tab='main'" class="btn btn-light text-secondary mb-3"
+            <button type="button" @click="tab='main'" class="btn btn-light text-secondary mb-3"
                     style="position: sticky; top:0; z-index: 100;">Назад</button>
             <ProductList :for-select="true" :filters="product_filters" @select="selectProduct"/>
         </template>
@@ -242,6 +248,7 @@ import { useSalesStore } from "@/stores/sales";
 import { startTimer, checkTimer } from "@/utilites/commonMethods.js";
 import { useAlertStore } from "@/stores/utillites/useAlertStore";
 import CustomDatePicker from '@/Components/UI/CustomDatePicker.vue'
+import SaleDrafts from './SaleDrafts.vue'
 import {
     addToQueue,
     getQueue,
@@ -253,7 +260,7 @@ import {
 
 export default {
     name: 'SaleForm',
-    components: { AgentList, CustomerList, SupplierListGroup, ProductList, CustomDatePicker },
+    components: { AgentList, CustomerList, SupplierListGroup, ProductList, CustomDatePicker, SaleDrafts },
     props: {
         initialData: {
             type: Object,
@@ -366,6 +373,33 @@ export default {
         window.removeEventListener('offline-queue-changed', this.updateOfflineCount);
     },
     methods: {
+        /**
+         * Восстанавливает выбранный черновик в основной форме.
+         * Используем существующий механизм редактирования и salesStore.update().
+         */
+        openDraftInForm(draft) {
+            this.form = {
+                ...this.form,
+                ...draft,
+                payment_type: String(draft.payment_type ?? '0'),
+                need_automatic_naming: draft.need_automatic_naming ?? true,
+                receipt_is_lost: draft.receipt_is_lost ?? false,
+                is_already_delivered: draft.is_already_delivered ?? false
+            }
+
+            this.agentName = draft.agent?.name || ''
+            this.customerName = draft.customer?.name || ''
+            this.supplierName = draft.supplier?.name || ''
+
+            this.supplier = draft.supplier || null
+            this.product = draft.product || null
+            this.product_filters.supplier_id = draft.supplier_id || null
+
+            this.file = null
+            this.isEdit = true
+            this.tab = 'main'
+        },
+
         formatPercent(value) {
             return Number(value).toLocaleString('ru-RU', {
                 maximumFractionDigits: 2

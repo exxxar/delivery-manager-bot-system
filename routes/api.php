@@ -328,6 +328,7 @@ Route::middleware(['auth:sanctum','bot.user'])->group(function(){
         ->group(function () {
             // Список всех продаж
             Route::get('/', [SaleController::class, 'index']);
+            Route::get('/drafts', [SaleController::class, 'drafts']);
             Route::get('/bad-sales', [SaleController::class, 'getBadSales']);
             Route::get('/incomplete', [SaleController::class, 'incomplete']);
             Route::post('/bulk-delete', [SaleController::class, 'bulkDelete']);
@@ -346,6 +347,7 @@ Route::middleware(['auth:sanctum','bot.user'])->group(function(){
             Route::post('/trashed/restore-all', [SaleController::class, 'restoreAllTrashed']);
             Route::delete('/trashed/{id}/force', [SaleController::class, 'forceDeleteTrashed']);
             Route::delete('/trashed/empty', [SaleController::class, 'emptyTrash']);
+
 
             // Поиск дублей
             Route::get('/duplicates', [SaleController::class, 'findDuplicates']);

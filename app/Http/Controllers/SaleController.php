@@ -16,14 +16,77 @@ use App\Models\Supplier;
 use Carbon\Carbon;
 use http\Client\Curl\User;
 use HttpException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
 use Telegram\Bot\FileUpload\InputFile;
+use Throwable;
 
 class SaleController extends Controller
 {
+
+    public function drafts(Request $request)
+    {
+        $botUser = $request->botUser;
+
+        if (!$botUser) {
+            return response()->json([
+                'message' => 'Пользователь не авторизован'
+            ], 401);
+        }
+
+        $agent = Agent::where('user_id', $botUser->id)->first();
+
+        $query = Sale::query()
+            ->with([
+                'product',
+                'agent',
+                'supplier',
+                'customer',
+                'creator',
+            ])
+            ->withCount('comments')
+            // Только последние 30 дней
+            ->where('created_at', '>=', now()->subDays(30))
+            // Условия черновика
+            ->where(function ($q) {
+                $q->where('status', 'pending')
+                    ->orWhereNull('total_price')
+                    ->orWhere('total_price', 0);
+            });
+
+        // Агент видит только собственные сделки
+        if ($botUser->role == RoleEnum::AGENT->value) {
+            $query->where(function ($q) use ($botUser, $agent) {
+                if (!$agent) {
+                    $q->where('created_by_id', $botUser->id);
+                } else {
+                    $q->where('agent_id', $agent->id)
+                        ->orWhere('created_by_id', $botUser->id);
+                }
+            });
+        } else {
+            // Руководители видят черновики, связанные с агентами
+            $query->where(function ($q) {
+                $q->whereNotNull('agent_id')
+                    ->orWhereHas('creator', function ($creatorQuery) {
+                        $creatorQuery->where(
+                            'role',
+                            RoleEnum::AGENT->value
+                        );
+                    });
+            });
+        }
+
+        $sales = $query
+            ->orderBy('created_at', 'desc')
+            ->paginate(min((int) $request->get('per_page', 30), 50));
+
+        return response()->json($sales);
+    }
 
     // 🔹 ВАЖНО: Модель Sale должна использовать SoftDeletes,
     //    иначе корзина (trashed) не будет работать.
@@ -719,11 +782,14 @@ class SaleController extends Controller
     {
         $sales = Sale::query()
             ->without([
-                "product", "agent", "customer",  "category"
+                "product", "agent", "customer", "category"
             ])
             ->with(['supplier.percentages'])
             ->where("payment_type", 1)
-            ->whereNull("verified_at");
+            ->whereNull("verified_at")
+            ->where('status', '!=', 'pending')
+            ->whereNotNull('total_price')
+            ->where('total_price', '>', 0);
 
         if ($request->date_from || $request->date_to) {
             $sales = $sales->whereBetween('actual_delivery_date', [
@@ -1408,22 +1474,69 @@ class SaleController extends Controller
 
     public function destroy(Request $request, $id)
     {
-        $sale = Sale::query()->find($id);
-
         $botUser = $request->botUser;
 
-        if (is_null($sale))
-            return response()->json(null, 404);
+        // Ищем сделку, исключая уже удалённые записи
+        $sale = Sale::query()->find($id);
 
-        $saleInfo = $sale->toTelegramText();
+        if (!$sale) {
+            return response()->json([
+                'message' => 'Сделка не найдена или уже удалена'
+            ], 404);
+        }
 
-        $sale->delete();
+        // Получаем информацию до удаления
+        try {
+            $saleInfo = $sale->toTelegramText();
+        } catch (Throwable $e) {
+            Log::error('Ошибка формирования информации о сделке', [
+                'sale_id' => $id,
+                'error' => $e->getMessage()
+            ]);
 
-        UserLog::logSuper(
-            "#удаление_сделки\n$saleInfo" . $botUser->getUserTelegramLink()
-        );
+            $saleInfo = "Сделка #{$id}";
+        }
 
-        return response()->json(null, 204);
+        // Удаляем отдельно от логирования
+        try {
+            $deleted = $sale->delete();
+
+            if (!$deleted) {
+                Log::warning('Sale delete returned false', [
+                    'sale_id' => $id
+                ]);
+
+                return response()->json([
+                    'message' => 'Не удалось удалить сделку'
+                ], 500);
+            }
+        } catch (QueryException $e) {
+            Log::error('Ошибка SQL при удалении сделки', [
+                'sale_id' => $id,
+                'error' => $e->getMessage(),
+                'sql_state' => $e->errorInfo[0] ?? null,
+                'driver_code' => $e->errorInfo[1] ?? null
+            ]);
+
+            return response()->json([
+                'message' => 'Не удалось удалить сделку. Возможно, она используется в связанных записях.'
+            ], 409);
+        }
+
+        // Логирование не должно отменять результат удаления
+        try {
+            UserLog::logSuper(
+                "#удаление_сделки\n{$saleInfo}" .
+                ($botUser?->getUserTelegramLink() ?? '')
+            );
+        } catch (Throwable $e) {
+            Log::warning('Сделка удалена, но не удалось записать лог', [
+                'sale_id' => $id,
+                'error' => $e->getMessage()
+            ]);
+        }
+
+        return response()->noContent();
     }
 
 
