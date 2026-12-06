@@ -220,7 +220,7 @@ export default {
     props: {
         endpoint: {
             type: String,
-            default: '/api/v1/sales/drafts'
+            default: '/api/sales/drafts'
         }
     },
 
