@@ -30,6 +30,13 @@ const menuItems = [
         action: () => goTo("SalePage"),
     },
     {
+        title: "Планировщик",
+        description: "Управление продажами",
+        icon: "fa-clock-rotate-left",
+        color: "green",
+        action: () => goTo("DeliveryPlanning"),
+    },
+    {
         title: "Сформировать отчет",
         description: "Создание персонального отчета",
         icon: "fa-file-circle-plus",
@@ -720,6 +727,8 @@ function handleReport(payload) {
         transition: none;
     }
 }
+
+
 </style>
 
 

@@ -59,6 +59,20 @@
                 </span>
             </div>
 
+            <div
+                v-if="sale.planned_delivery_date"
+                class="sale-card__detail"
+            >
+                <span class="sale-card__detail-icon sale-card__detail-icon--violet">
+                    <i class="fa-solid fa-calendar-check"></i>
+                </span>
+
+                            <span class="sale-card__detail-content">
+                    <span class="sale-card__label">Плановая дата доставки</span>
+                    <strong>{{ sale.planned_delivery_date }}</strong>
+                </span>
+            </div>
+
             <div v-if="field_visible?.agent_id || true" class="sale-card__detail">
                 <span class="sale-card__detail-icon sale-card__detail-icon--violet">
                     <i class="fa-solid fa-user-pen"></i>
@@ -194,12 +208,14 @@ export default {
                 'status--delivered': this.sale.status === 'delivered',
                 'status--completed': this.sale.status === 'completed',
                 'status--rejected': this.sale.status === 'rejected',
+                'status--planned': this.sale.status === 'planned',
                 'status--default': ![
                     'pending',
                     'assigned',
                     'delivered',
                     'completed',
-                    'rejected'
+                    'rejected',
+                    'planned',
                 ].includes(this.sale.status)
             };
         }

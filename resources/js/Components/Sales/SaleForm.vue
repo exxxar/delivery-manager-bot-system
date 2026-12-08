@@ -1,7 +1,3 @@
-<script setup>
-const today = new Date().toISOString().split('T')[0]
-</script>
-
 <template>
 
     <form class="sale-form" @submit.prevent="submitForm">
@@ -109,29 +105,60 @@ const today = new Date().toISOString().split('T')[0]
                     <label for="payment-type">Тип оплаты</label>
                 </div>
 
-                <template v-if="form.payment_type==='1'">
-                    <h6>Фотография чека</h6>
+                <div class="payment-upload" v-if="form.payment_type==='1'">
 
-                    <template v-if="form.payment_document_name">
-                    <span @click="sendPaymentDocumentToTg"
-                          style="cursor:pointer;text-align:left;"
-                          class="mb-2 w-100 badge bg-success text-decoration-underline">
-                        <i style="margin-right:5px;" class="fa-brands fa-telegram"></i>
-                        Чек прикреплен к сделке.
-                    </span>
-                    </template>
 
-                    <div class="form-floating mb-2">
-                        <input type="file" class="form-control" @change="onFileChange"
-                               accept=".jpg,.png,.pdf"/>
-                        <label for="payment-type">
-                            Прикрепить <span class="text-primary fw-bold">(не обязательно)</span>
-                        </label>
+                    <!-- Уже сохранённый чек -->
+                    <div v-if="form.payment_document_name"
+                         class="payment-upload__saved"
+                         @click="sendPaymentDocumentToTg">
+                        <i class="fa-brands fa-telegram"></i>
+                        <span>Чек уже прикреплён к сделке</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
                     </div>
-                </template>
+
+                    <!-- Загрузка нового файла -->
+                    <label for="payment-file mb-3"
+                           class="file-upload-card"
+                           :class="{ 'has-file': file }">
+
+                        <input
+                            id="payment-file"
+                            type="file"
+                            class="file-upload-card__input"
+                            @change="onFileChange"
+                            accept=".jpg,.png,.pdf"
+                        >
+
+                        <div class="file-upload-card__icon">
+                            <i :class="file
+                ? 'fa-solid fa-file-circle-check'
+                : 'fa-solid fa-cloud-arrow-up'"></i>
+                        </div>
+
+                        <div class="file-upload-card__content">
+                            <div class="file-upload-card__title">
+                                {{ file ? file.name : 'Выбрать файл' }}
+                            </div>
+
+                            <p class="file-upload-card__hint">
+                                {{ file
+                                ? 'Файл выбран и будет отправлен вместе со сделкой'
+                                : 'Нажмите, чтобы прикрепить чек или документ'
+                                }}
+                            </p>
+                        </div>
+
+                        <div class="file-upload-card__action">
+                            {{ file ? 'Выбран' : 'Обзор' }}
+                        </div>
+                    </label>
+
+                </div>
 
                 <div class="form-floating mb-2" v-if="isEdit">
                     <select v-model="form.status" class="form-select" id="status" required>
+                        <option value="planned">Планируется</option>
                         <option value="pending">Ожидает</option>
                         <option value="assigned">Назначено</option>
                         <option value="delivered">Доставляется</option>
@@ -141,14 +168,59 @@ const today = new Date().toISOString().split('T')[0]
                     <label for="status">Статус</label>
                 </div>
 
-                <CustomDatePicker
-                    v-model="form.actual_delivery_date"
-                    input-id="actual_delivery_date"
-                    label="Фактическая дата доставки"
-                    placeholder="Выберите дату"
-                    :required="true"
-                    class="mb-2"
-                />
+                <!-- Режим даты доставки -->
+                <div class="delivery-mode-switch mb-3">
+                    <div class="delivery-mode-switch__heading">
+                        <span class="delivery-mode-switch__title">Тип даты доставки</span>
+                        <span class="delivery-mode-switch__hint">Выберите, какую дату указать</span>
+                    </div>
+
+                    <div class="delivery-mode-switch__options" role="group" aria-label="Тип даты доставки">
+                        <button
+                            type="button"
+                            class="delivery-mode-switch__option"
+                            :class="{ 'is-active': deliveryDateMode === 'planned' }"
+                            :aria-pressed="deliveryDateMode === 'planned'"
+                            @click="setDeliveryDateMode('planned')"
+                        >
+                            <i class="fa-regular fa-calendar"></i>
+                            <span>Планирование доставки</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="delivery-mode-switch__option"
+                            :class="{ 'is-active': deliveryDateMode === 'actual' }"
+                            :aria-pressed="deliveryDateMode === 'actual'"
+                            @click="setDeliveryDateMode('actual')"
+                        >
+                            <i class="fa-solid fa-truck-fast"></i>
+                            <span>Фактическая доставка</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="deliveryDateMode === 'planned'" class="delivery-date-field">
+                    <CustomDatePicker
+                        v-model="form.planned_delivery_date"
+                        input-id="planned_delivery_date"
+                        label="Плановая дата доставки"
+                        placeholder="Выберите плановую дату"
+                        :required="true"
+                        class="mb-2"
+                    />
+                </div>
+
+                <div v-else class="delivery-date-field">
+                    <CustomDatePicker
+                        v-model="form.actual_delivery_date"
+                        input-id="actual_delivery_date"
+                        label="Фактическая дата доставки"
+                        placeholder="Выберите фактическую дату"
+                        :required="true"
+                        class="mb-2"
+                    />
+                </div>
 
                 <template v-if="user?.role>=3">
                     <p class="alert alert-info mb-2">Назначение ответственного по данной задаче</p>
@@ -164,15 +236,7 @@ const today = new Date().toISOString().split('T')[0]
                     </div>
                 </template>
 
-                <template v-if="!isEdit">
-                    <div class="form-check form-switch mb-2">
-                        <input v-model="form.is_already_delivered" class="form-check-input"
-                               type="checkbox" role="switch" id="is_already_delivered">
-                        <label class="form-check-label" for="is_already_delivered">
-                            Товар уже доставлен
-                        </label>
-                    </div>
-                </template>
+                <!-- Статус фактической доставки теперь выбирается переключателем выше. -->
 
                 <!-- Предварительный расчёт отчисления поставщика -->
                 <div
@@ -265,6 +329,11 @@ export default {
         initialData: {
             type: Object,
             default: null
+        },
+        // Данные для предварительного заполнения новой сделки (без режима редактирования).
+        prefillData: {
+            type: Object,
+            default: null
         }
     },
     computed: {
@@ -319,6 +388,7 @@ export default {
                 status: 'pending',
                 due_date: '',
                 actual_delivery_date: '',
+                planned_delivery_date: '',
                 sale_date: '',
                 quantity: 1,
                 total_price: 0,
@@ -337,11 +407,13 @@ export default {
             supplierName: '',
             product: null,
             supplier: null,
-            isEdit: false
+            isEdit: false,
+            deliveryDateMode: 'planned'
         }
     },
     created() {
         if (this.initialData) {
+            // Существующий сценарий редактирования не меняем.
             this.form = { ...this.initialData }
             this.form.need_automatic_naming = true
             this.form.payment_type = "" + this.form.payment_type
@@ -351,6 +423,16 @@ export default {
             this.supplierName = this.initialData.supplier?.name || ''
             this.supplier = this.initialData.supplier || null
             this.product = this.initialData.product || null
+            this.deliveryDateMode = this.initialData.actual_delivery_date || this.initialData.is_already_delivered
+                ? 'actual'
+                : 'planned'
+        } else if (this.prefillData) {
+            // Для новой сделки переносим только переданные стартовые значения.
+            // isEdit остаётся false, поэтому submitForm вызовет salesStore.create().
+            this.form = { ...this.form, ...this.prefillData }
+            this.deliveryDateMode = this.prefillData.actual_delivery_date || this.prefillData.is_already_delivered
+                ? 'actual'
+                : 'planned'
         }
 
         this.updateOfflineCount();
@@ -373,6 +455,11 @@ export default {
         window.removeEventListener('offline-queue-changed', this.updateOfflineCount);
     },
     methods: {
+        setDeliveryDateMode(mode) {
+            this.deliveryDateMode = mode
+            this.form.is_already_delivered = mode === 'actual'
+        },
+
         /**
          * Восстанавливает выбранный черновик в основной форме.
          * Используем существующий механизм редактирования и salesStore.update().
@@ -396,6 +483,9 @@ export default {
             this.product_filters.supplier_id = draft.supplier_id || null
 
             this.file = null
+            this.deliveryDateMode = draft.actual_delivery_date || draft.is_already_delivered
+                ? 'actual'
+                : 'planned'
             this.isEdit = true
             this.tab = 'main'
         },
@@ -531,7 +621,9 @@ export default {
             this.file = null;
             if (!this.isEdit) {
                 this.form = {
-                    title: '', description: '', status: 'pending',
+                    title: '',
+                    planned_delivery_date: '',
+                    description: '', status: 'pending',
                     due_date: '', actual_delivery_date: '', sale_date: '',
                     quantity: 1, total_price: 0, agent_id: null,
                     customer_id: null, supplier_id: null, product_id: null,
@@ -544,6 +636,7 @@ export default {
                 this.supplierName = '';
                 this.supplier = null;
                 this.product = null;
+                this.deliveryDateMode = 'planned';
             }
         },
 
@@ -875,4 +968,136 @@ export default {
         font-size: 12px;
     }
 }
+
+/* Переключатель режима доставки */
+.sale-form .delivery-mode-switch {
+    padding: 14px;
+    border: 1px solid #dce5f2;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f7f9ff 0%, #eef3ff 100%);
+}
+
+.sale-form .delivery-mode-switch__heading {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 11px;
+}
+
+.sale-form .delivery-mode-switch__title {
+    color: #17233b;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.sale-form .delivery-mode-switch__hint {
+    color: #778399;
+    font-size: 11px;
+}
+
+.sale-form .delivery-mode-switch__options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.sale-form .delivery-mode-switch__option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 12px;
+    color: #53627a;
+    background: #fff;
+    border: 1px solid #dce3ef;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: center;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.sale-form .delivery-mode-switch__option:hover {
+    color: #2457d6;
+    border-color: #9db5f5;
+    background: #f8faff;
+}
+
+.sale-form .delivery-mode-switch__option.is-active {
+    color: #fff;
+    border-color: #2457d6;
+    background: linear-gradient(135deg, #2457d6, #173b91);
+    box-shadow: 0 5px 13px rgba(36, 87, 214, .2);
+}
+
+.sale-form .delivery-mode-switch__option.is-active i {
+    color: #fff;
+}
+
+.sale-form .delivery-mode-switch__option:focus-visible {
+    outline: 3px solid rgba(36, 87, 214, .25);
+    outline-offset: 2px;
+}
+
+.sale-form .delivery-date-field {
+    animation: delivery-date-appear .18s ease-out;
+}
+
+@keyframes delivery-date-appear {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Тёмная тема */
+html[data-theme="dark"] .sale-form .delivery-mode-switch {
+    background: linear-gradient(135deg, #192b43 0%, #17263b 100%);
+    border-color: #354b68;
+}
+
+html[data-theme="dark"] .sale-form .delivery-mode-switch__title {
+    color: #edf4ff;
+}
+
+html[data-theme="dark"] .sale-form .delivery-mode-switch__hint {
+    color: #9aacc4;
+}
+
+html[data-theme="dark"] .sale-form .delivery-mode-switch__option {
+    color: #bdcbe0;
+    background: #1b2b42;
+    border-color: #3a506d;
+}
+
+html[data-theme="dark"] .sale-form .delivery-mode-switch__option:hover {
+    color: #fff;
+    background: #263d5b;
+    border-color: #5b7da7;
+}
+
+html[data-theme="dark"] .sale-form .delivery-mode-switch__option.is-active {
+    color: #fff;
+    background: linear-gradient(135deg, #2563eb, #4338ca);
+    border-color: transparent;
+    box-shadow: 0 5px 15px rgba(37, 99, 235, .25);
+}
+
+@media (max-width: 575.98px) {
+    .sale-form .delivery-mode-switch {
+        padding: 12px;
+    }
+
+    .sale-form .delivery-mode-switch__options {
+        grid-template-columns: 1fr;
+    }
+
+    .sale-form .delivery-mode-switch__option {
+        justify-content: flex-start;
+        min-height: 44px;
+        text-align: left;
+    }
+}
+
 </style>

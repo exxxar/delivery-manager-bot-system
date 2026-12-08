@@ -46,6 +46,23 @@
                     </button>
 
                     <button
+                        type="button"
+                        class="theme-toggle"
+                        @click="toggleTheme"
+                        :aria-label="themeStore.isDark
+        ? 'Включить дневную тему'
+        : 'Включить ночную тему'"
+                        :title="themeStore.isDark
+        ? 'Дневная тема'
+        : 'Ночная тема'"
+                    >
+                        <i
+                            class="fa-solid"
+                            :class="themeStore.isDark ? 'fa-sun' : 'fa-moon'"
+                        ></i>
+                    </button>
+
+                    <button
                         class="menu-toggle"
                         type="button"
                         data-bs-toggle="offcanvas"
@@ -434,7 +451,7 @@ import {useUsersStore} from "@/stores/users";
 import {useSalesStore} from "@/stores/sales";
 import {useModalStore} from "@/stores/utillites/useConfitmModalStore";
 import {useAlertStore} from "@/stores/utillites/useAlertStore";
-
+import { useThemeStore } from "@/stores/theme";
 export default {
     components: {
         Head,
@@ -455,7 +472,7 @@ export default {
             queueItems: [],
             syncingIds: [],
             isOffline: !navigator.onLine,
-
+            themeStore: useThemeStore(),
             // 🔹 Состояние обновления
             updateAvailable: false,
 
@@ -567,6 +584,9 @@ export default {
     },
 
     methods: {
+        toggleTheme() {
+            this.themeStore.toggleTheme();
+        },
         handleInstallPrompt(event) {
             // Отключаем стандартную подсказку браузера
             event.preventDefault();
@@ -1381,4 +1401,3 @@ body.has-offline-banner .fixed-top-menu {
     }
 }
 </style>
-

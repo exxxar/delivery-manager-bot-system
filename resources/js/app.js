@@ -1,5 +1,9 @@
+
 import './bootstrap';
 import '../css/app.css';
+import '../css/themes.css';
+
+import { initThemeBeforeMount } from './stores/theme';
 
 import {createApp, h} from 'vue';
 import {createPinia} from 'pinia'
@@ -12,6 +16,9 @@ import {i18n} from "./i18n";
 import VueTheMask from "vue-the-mask";
 import preventDoubleSubmit from '@/directives/preventDoubleSubmit.js'
 
+// Применяем сохранённую тему до отрисовки приложения
+initThemeBeforeMount();
+
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 createInertiaApp({
@@ -23,7 +30,6 @@ createInertiaApp({
 
         app.use(createPinia())
         app.config.globalProperties.$notify = useAlertStore()
-      /*  app.directive('prevent-double-click', preventDoubleSubmit)*/
 
         return app
             .use(router)

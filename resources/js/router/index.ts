@@ -18,6 +18,7 @@ const AgentTaskPage = defineAsyncComponent(() => import('../Pages/AgentTaskPage.
 const ProductCategoryPage = defineAsyncComponent(() => import('../Pages/ProductCategoryPage.vue'))
 const BlockedPage = defineAsyncComponent(() => import('../Pages/BlockedPage.vue'))
 const AuthPage = defineAsyncComponent(() => import('../Pages/AuthPage.vue'))
+const DeliveryPlanningPage = defineAsyncComponent(() => import('../Pages/DeliveryPlanning.vue'))
 
 
 const routes = [
@@ -25,6 +26,11 @@ const routes = [
         path: '/login',
         name: 'AuthPage',
         component: AuthPage,
+    },
+    {
+        path: '/delivery-planning',
+        name: 'DeliveryPlanning',
+        component: DeliveryPlanningPage,
     },
 
     {

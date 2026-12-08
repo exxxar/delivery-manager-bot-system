@@ -28,6 +28,89 @@ use Throwable;
 class SaleController extends Controller
 {
 
+    public function planning(Request $request)
+    {
+        $botUser = $request->botUser;
+
+        if (!$botUser) {
+            return response()->json([
+                'message' => 'Пользователь не авторизован'
+            ], 401);
+        }
+
+        $validated = $request->validate([
+            'date_from' => ['required', 'date'],
+            'date_to' => ['required', 'date', 'after_or_equal:date_from'],
+        ]);
+
+        $dateFrom = Carbon::parse($validated['date_from'])->startOfDay();
+        $dateTo = Carbon::parse($validated['date_to'])->endOfDay();
+
+        $agent = Agent::where('user_id', $botUser->id)->first();
+
+        $query = Sale::query()
+            ->with([
+                'product',
+                'agent',
+                'customer',
+                'supplier',
+                'creator',
+                'category',
+            ])
+            ->withCount('comments')
+            ->whereNotNull('planned_delivery_date')
+            ->whereBetween('planned_delivery_date', [
+                $dateFrom->toDateString(),
+                $dateTo->toDateString(),
+            ])
+            ->whereNotIn('status', ['completed', 'rejected']);
+
+        if ($botUser->role == RoleEnum::AGENT->value) {
+            $query->where(function ($q) use ($botUser, $agent) {
+                if (!$agent) {
+                    $q->where('created_by_id', $botUser->id);
+                } else {
+                    $q->where('agent_id', $agent->id)
+                        ->orWhere('created_by_id', $botUser->id);
+                }
+            });
+        }
+
+        $sales = $query
+            ->orderBy('planned_delivery_date')
+            ->orderBy('agent_id')
+            ->get();
+
+        $byDate = $sales->groupBy(function ($sale) {
+            return Carbon::parse($sale->planned_delivery_date)->format('Y-m-d');
+        });
+
+        $byAgent = $sales->groupBy(function ($sale) {
+            return $sale->agent_id ?? 'without_agent';
+        });
+
+        return response()->json([
+            'sales' => $sales,
+
+            'by_date' => $byDate,
+
+            'by_agent' => $byAgent->map(function ($items) {
+                $first = $items->first();
+
+                return [
+                    'agent_id' => $first->agent_id,
+                    'agent_name' => $first->agent?->name
+                            ?? $first->creator?->name
+                            ?? 'Без администратора',
+                    'count' => $items->count(),
+                    'sales' => $items,
+                ];
+            })->values(),
+
+            'total' => $sales->count(),
+        ]);
+    }
+
     public function drafts(Request $request)
     {
         $botUser = $request->botUser;
@@ -911,6 +994,7 @@ class SaleController extends Controller
             'actual_delivery_date' => 'nullable|date',
             'agent_id' => 'nullable|exists:agents,id',
             'customer_id' => 'nullable|exists:customers,id',
+            'planned_delivery_date' => 'nullable|date',
         ]);
 
         // 🔹 Обработка файла

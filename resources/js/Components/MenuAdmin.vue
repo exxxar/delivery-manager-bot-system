@@ -23,6 +23,13 @@ const menuItems = [
         action: () => goTo("SalePage"),
     },
     {
+        title: "Планировщик",
+        description: "Управление продажами",
+        icon: "fa-clock-rotate-left",
+        color: "green",
+        action: () => goTo("DeliveryPlanning"),
+    },
+    {
         title: "Администраторы",
         description: "Управление администраторами",
         icon: "fa-user-shield",

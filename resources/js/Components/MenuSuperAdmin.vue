@@ -48,6 +48,13 @@ const menuItems = [
         action: () => goTo("SalePage"),
     },
     {
+        title: "Планировщик",
+        description: "Управление продажами",
+        icon: "fa-clock-rotate-left",
+        color: "blue",
+        action: () => goTo("DeliveryPlanning"),
+    },
+    {
         title: "Пользователи",
         description: "Управление учетными записями",
         icon: "fa-users",
@@ -65,7 +72,7 @@ const menuItems = [
         title: "Администраторы",
         description: "Управление администраторами",
         icon: "fa-user-shield",
-        color: "blue",
+        color: "green",
         action: () => goTo("AgentPage"),
     },
     {
@@ -79,14 +86,14 @@ const menuItems = [
         title: "Работа с товаром",
         description: "Управление товарами системы",
         icon: "fa-box-open",
-        color: "blue",
+        color: "green",
         action: () => goTo("ProductPage"),
     },
     {
         title: "Выгрузка в Excel",
         description: "Экспорт данных системы",
         icon: "fa-file-excel",
-        color: "red",
+        color: "blue",
         action: () => goTo("ExcelExportPage"),
     },
     {
@@ -615,4 +622,7 @@ async function handleReport(payload) {
         transition: none;
     }
 }
+
+
+
 </style>

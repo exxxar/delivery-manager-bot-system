@@ -24,6 +24,7 @@ class Sale extends Model
         'sale_date',
         'actual_delivery_date',
         'quantity',
+        'planned_delivery_date',
         'title',
         'description',
         'status',
@@ -53,6 +54,7 @@ class Sale extends Model
         'agent_id' => 'integer',
         'customer_id' => 'integer',
         'supplier_id' => 'integer',
+        'planned_delivery_date' => 'date:Y-m-d',
         'created_by_id' => 'integer',
     ];
 

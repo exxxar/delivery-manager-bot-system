@@ -336,6 +336,17 @@ Route::middleware(['auth:sanctum','bot.user'])->group(function(){
             Route::post('/', [SaleController::class, 'store'])
                 ->middleware(['idempotent']);
 
+            Route::get('/planning', [SaleController::class, 'planning']);
+
+            Route::get('/personal-notes', [\App\Http\Controllers\PersonalCalendarNoteController::class, 'index']);
+            Route::post('/personal-notes', [\App\Http\Controllers\PersonalCalendarNoteController::class, 'store']);
+            Route::put('/personal-notes/{noteId}', [\App\Http\Controllers\PersonalCalendarNoteController::class, 'update'])
+                ->whereNumber('noteId');
+            Route::patch('/personal-notes/{noteId}/complete', [\App\Http\Controllers\PersonalCalendarNoteController::class, 'complete'])
+                ->whereNumber('noteId');
+            Route::delete('/personal-notes/{noteId}', [\App\Http\Controllers\PersonalCalendarNoteController::class, 'destroy'])
+                ->whereNumber('noteId');
+
             Route::post('/not-verified', [SaleController::class, 'notVerified'])
                 ->middleware(["tg.role:admin"]);
 

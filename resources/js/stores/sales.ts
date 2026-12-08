@@ -7,7 +7,9 @@ export interface Sale {
     id: number
     title: string
     description?: string
-    status: 'pending' | 'assigned' | 'completed' | 'rejected'
+    status: 'pending' | 'planned' | 'assigned' | 'delivered' | 'completed' | 'rejected'
+    planned_delivery_date?: string
+    actual_delivery_date?: string
     due_date?: string
     sale_date?: string
     quantity?: number
@@ -18,6 +20,7 @@ export interface Sale {
     customer_id?: number
     supplier_id?: number
     product_id?: number
+
 }
 
 const path: string = '/sales'
@@ -32,6 +35,10 @@ export const useSalesStore = defineStore('sales', {
         filters: null,
         progress: 0,
         error: null as string | null,
+
+        planningItems: [],
+        planningLoading: false,
+        planningData: null,
 
         incompleteItems: [],
         incompletePagination: null,
@@ -48,6 +55,35 @@ export const useSalesStore = defineStore('sales', {
         byId: (s) => (id: number) => s.items.find(x => x.id === id),
     },
     actions: {
+
+        async fetchPlanning(dateFrom: string, dateTo: string) {
+            this.planningLoading = true
+
+            try {
+                const { data } = await makeAxiosFactory(
+                    '/sales/planning',
+                    'GET',
+                    {},
+                    {
+                        params: {
+                            date_from: dateFrom,
+                            date_to: dateTo
+                        }
+                    }
+                )
+
+                this.planningItems = data.sales || []
+                this.planningData = data
+
+                return data
+            } catch (error) {
+                console.error('Ошибка загрузки планировщика:', error)
+                useAlertStore().show('Не удалось загрузить план доставок', 'error')
+                throw error
+            } finally {
+                this.planningLoading = false
+            }
+        },
         async fetchMyDeliveries(page = 1, month = null, status = 'all', perPage = 20) {
             this.myDeliveriesLoading = true
             try {
