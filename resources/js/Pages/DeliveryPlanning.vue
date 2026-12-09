@@ -522,6 +522,12 @@ export default {
             if (this.planningMode === mode) return
             this.planningMode = mode
         },
+        // Дата доставки зависит от выбранного режима планировщика.
+        saleDate(sale) {
+            return this.planningMode === 'actual'
+                ? sale?.actual_delivery_date
+                : sale?.planned_delivery_date
+        },
         notesForDate(date) {
             return this.notesStore.items.filter(note => String(note.note_date).slice(0, 10) === date)
         },
