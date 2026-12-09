@@ -1779,4 +1779,57 @@ class SaleController extends Controller
             'report' => $report
         ]);
     }
+
+    /**
+     * Напоминания о запланированных сделках текущего агента.
+     * Возвращаем только сделки, назначенные Agent, связанному с текущим пользователем.
+     * Это не позволяет показывать пользователю сделки других администраторов.
+     */
+    public function upcomingReminders(Request $request)
+    {
+        $botUser = $request->botUser;
+
+        if (!$botUser) {
+            return response()->json(['message' => 'Пользователь не авторизован'], 401);
+        }
+
+        $agent = Agent::where('user_id', $botUser->id)->first();
+
+        // Если у роли нет собственной записи Agent, чужие/общие сделки не показываем.
+        if (!$agent) {
+            return response()->json([
+                'agent_id' => null,
+                'date_from' => now()->toDateString(),
+                'date_to' => now()->addDays(30)->toDateString(),
+                'count' => 0,
+                'sales' => [],
+            ]);
+        }
+
+        $dateFrom = now()->startOfDay();
+        $dateTo = now()->addDays(30)->endOfDay();
+
+        $sales = Sale::query()
+            ->where('agent_id', $agent->id)
+            ->where('status', 'planned')
+            ->whereNotNull('planned_delivery_date')
+            ->whereBetween('planned_delivery_date', [$dateFrom, $dateTo])
+            ->orderBy('planned_delivery_date')
+            ->orderBy('id')
+            ->get([
+                'id',
+                'title',
+                'status',
+                'planned_delivery_date',
+                'agent_id',
+            ]);
+
+        return response()->json([
+            'agent_id' => (int) $agent->id,
+            'date_from' => $dateFrom->toDateString(),
+            'date_to' => $dateTo->toDateString(),
+            'count' => $sales->count(),
+            'sales' => $sales,
+        ]);
+    }
 }

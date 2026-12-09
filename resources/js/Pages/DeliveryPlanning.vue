@@ -193,7 +193,13 @@
                     </div>
                     <div v-if="selectedDayLoading" class="dp-inline-loading"><span class="dp-spinner"></span> Загружаем доставки за день…</div>
                     <div v-else-if="selectedDaySales.length" class="dp-sale-cards">
-                        <div v-for="sale in (selectedDate ? selectedDaySales : [])" :key="sale.id" class="dp-sale-card-wrap">
+                        <div
+                            v-for="sale in (selectedDate ? selectedDaySales : [])"
+                            :key="sale.id"
+                            class="dp-sale-card-wrap"
+                            :class="{ 'is-target-sale': Number(sale.id) === targetSaleId }"
+                            :data-sale-id="sale.id"
+                        >
                             <SaleCard
                                 :sale="sale"
                                 :field_visible="{}"
@@ -221,6 +227,32 @@
                         </article>
                     </div>
                     <div v-else class="dp-inline-empty">На этот день личных заметок нет.</div>
+                </div>
+            </section>
+        </div>
+
+        <!-- КАРТОЧКА СДЕЛКИ, ОТКРЫТАЯ ИЗ НАПОМИНАНИЯ -->
+        <div v-if="saleCardModalOpen && focusedSale" class="dp-overlay dp-overlay--top" @click.self="closeSaleCardModal">
+            <section class="dp-modal dp-modal--sale-card" role="dialog" aria-modal="true" :aria-label="`Сделка #${focusedSale.id}`">
+                <header class="dp-modal__header">
+                    <div>
+                        <span class="dp-eyebrow">Карточка сделки</span>
+                        <h2>{{ focusedSale.title || `Сделка #${focusedSale.id}` }}</h2>
+                    </div>
+                    <button type="button" class="dp-close" aria-label="Закрыть карточку" @click="closeSaleCardModal"><i class="fa-solid fa-xmark"></i></button>
+                </header>
+                <div class="dp-modal__body">
+                    <SaleCard
+                        :sale="focusedSale"
+                        :field_visible="{}"
+                        :saleStatuses="saleStatuses"
+                        @toggle-selection="selectedSaleId = $event"
+                        @open-comments="$emit('open-sale-comments', $event)"
+                    >
+                        <template #actions>
+                            <button type="button" class="sale-card__menu-button" title="Редактировать" @click.stop="editSale(focusedSale)"><i class="fa-solid fa-pen"></i></button>
+                        </template>
+                    </SaleCard>
                 </div>
             </section>
         </div>
@@ -299,6 +331,11 @@ export default {
             selectedAgentRequestToken: 0,
             loadToken: 0,
             selectedSaleId: null,
+            saleCardModalOpen: false,
+            focusedSale: null,
+            targetSaleId: null,
+            targetSaleDate: null,
+            routeNavigationInProgress: false,
             noteModalOpen: false,
             saleFormOpen: false,
             editingSale: null,
@@ -388,15 +425,20 @@ export default {
     watch: {
         currentMonth: {
             deep: false,
-            handler() { this.handleScopeChange() }
+            handler() {
+                if (!this.routeNavigationInProgress) this.handleScopeChange()
+            }
         },
         planningMode() {
-            this.handleScopeChange()
+            if (!this.routeNavigationInProgress) this.handleScopeChange()
+        },
+        '$route.query.sale_id'() {
+            this.openSaleFromRoute()
         }
     },
     mounted() {
         this.isDark = document.documentElement.getAttribute('data-theme') === 'dark'
-        this.loadData()
+        this.openSaleFromRoute()
         this.themeObserver = new MutationObserver(() => {
             this.isDark = document.documentElement.getAttribute('data-theme') === 'dark'
         })
@@ -408,6 +450,72 @@ export default {
     methods: {
         emptyNoteForm() {
             return { id: null, note_date: toYmd(new Date()), title: '', body: '', priority: 'normal', sale_id: null }
+        },
+        async openSaleFromRoute() {
+            const rawId = this.$route?.query?.sale_id
+            const rawDate = this.$route?.query?.sale_date
+
+            if (!rawId) {
+                this.targetSaleId = null
+                this.targetSaleDate = null
+                await this.loadData()
+                return
+            }
+
+            const saleId = Number(rawId)
+            const saleDate = String(rawDate || '').slice(0, 10)
+
+            // Для перехода из напоминания нужны и ID сделки, и её плановая дата.
+            if (!Number.isInteger(saleId) || saleId <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(saleDate)) {
+                console.warn('Некорректные параметры перехода к сделке:', { sale_id: rawId, sale_date: rawDate })
+                await this.loadData()
+                return
+            }
+
+            this.targetSaleId = saleId
+            this.targetSaleDate = saleDate
+
+            const targetDate = parseYmd(saleDate)
+            const targetMonth = new Date(targetDate.getFullYear(), targetDate.getMonth(), 1)
+
+            this.routeNavigationInProgress = true
+            if (targetMonth.getTime() !== this.currentMonth.getTime()) {
+                this.currentMonth = targetMonth
+            }
+            this.activeView = 'calendar'
+            this.planningMode = 'planned'
+            await this.$nextTick()
+            this.routeNavigationInProgress = false
+
+            await this.loadData()
+            await this.openDay(saleDate)
+
+            // Если за день больше одной страницы, дочитываем страницы до нужной сделки.
+            while (
+                !this.selectedDaySales.some(sale => Number(sale.id) === saleId) &&
+                this.selectedDayData &&
+                this.selectedDayData.current_page < this.selectedDayData.last_page
+                ) {
+                const previousPage = this.selectedDayData.current_page
+                await this.loadDayPage(previousPage + 1)
+                if (this.selectedDayData?.current_page <= previousPage) break
+            }
+
+            const targetSale = this.selectedDaySales.find(sale => Number(sale.id) === saleId)
+            if (targetSale) {
+                this.focusedSale = targetSale
+                this.saleCardModalOpen = true
+            } else {
+                console.warn(`Сделка #${saleId} не найдена в планировщике за ${saleDate}`)
+            }
+
+            await this.$nextTick()
+            const targetElement = this.$el.querySelector(`[data-sale-id="${saleId}"]`)
+            targetElement?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+        },
+        closeSaleCardModal() {
+            this.saleCardModalOpen = false
+            this.focusedSale = null
         },
         async loadData() {
             const token = ++this.loadToken
@@ -697,7 +805,10 @@ export default {
 .dp-groups { display:grid; gap:12px; }.dp-group,.dp-agent-group { overflow:hidden; border:1px solid var(--dp-border); border-radius:15px; background:var(--dp-surface); box-shadow:0 5px 18px rgba(24,42,75,.035); }.dp-group__heading { display:flex; align-items:center; gap:15px; width:100%; padding:13px 17px; border:0; border-bottom:1px solid var(--dp-border); color:var(--dp-text); background:var(--dp-surface-soft); text-align:left; }.dp-group__date { display:flex; align-items:center; gap:9px; min-width:160px; }.dp-group__date b { font-size:13px; }.dp-group__date span,.dp-group__meta { color:var(--dp-muted); font-size:11px; }.dp-group__heading > i { margin-left:auto; color:var(--dp-muted); font-size:11px; }.dp-group__sales,.dp-agent-group__sales { padding:4px 16px; }.dp-sale-row { display:flex; align-items:center; gap:12px; min-height:56px; border-bottom:1px solid var(--dp-border); }.dp-sale-row:last-child { border-bottom:0; }.dp-sale-row > div { display:grid; flex:1; min-width:0; gap:3px; }.dp-sale-row strong { overflow:hidden; color:var(--dp-text); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }.dp-sale-row small { color:var(--dp-muted); font-size:10px; }.dp-status { padding:5px 8px; border-radius:7px; color:#53637a; background:var(--dp-surface-soft); font-size:9px; font-weight:800; white-space:nowrap; }.status-delivered { color:#2457a9; background:#edf3ff; }.status-assigned { color:#7651c8; background:#f0eaff; }.status-pending,.status-planned { color:#a66a13; background:#fff4df; }.dp-icon-btn { display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--dp-border); border-radius:8px; color:var(--dp-muted); background:var(--dp-surface); }.dp-icon-btn:hover { color:var(--dp-blue); border-color:var(--dp-blue); }
 .dp-agent-group > header { display:flex; align-items:center; gap:11px; padding:15px 17px; border-bottom:1px solid var(--dp-border); }.dp-agent-avatar { display:grid; place-items:center; width:36px; height:36px; border-radius:11px; color:var(--dp-blue); background:var(--dp-surface-soft); }.dp-agent-group > header div { display:grid; gap:3px; }.dp-agent-group > header strong { color:var(--dp-text); font-size:13px; }.dp-agent-group > header small { color:var(--dp-muted); font-size:10px; }.dp-note-row { display:flex; align-items:center; gap:8px; min-height:37px; border-top:1px dashed var(--dp-border); color:var(--dp-muted); font-size:11px; }.dp-note-row.priority-urgent { color:#d84658; }.dp-note-row.priority-important { color:#bd7a21; }.dp-note-row small { margin-left:auto; font-size:9px; }.dp-note-row .is-completed { text-decoration:line-through; opacity:.55; }
 .dp-empty-state { display:grid; justify-items:center; gap:8px; padding:55px 20px; border:1px dashed var(--dp-border); border-radius:15px; color:var(--dp-muted); background:var(--dp-surface); text-align:center; }.dp-empty-state > i { margin-bottom:5px; font-size:27px; opacity:.6; }.dp-empty-state strong { color:var(--dp-text); font-size:14px; }.dp-empty-state span { font-size:11px; }
-.dp-overlay { position:fixed; z-index:1060; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(12,20,35,.58); backdrop-filter:blur(4px); }.dp-overlay--top { z-index:1080; }.dp-modal { display:flex; flex-direction:column; width:min(100%,560px); max-height:min(92vh,900px); overflow:hidden; border:1px solid var(--dp-border); border-radius:18px; background:var(--dp-surface); box-shadow:0 24px 80px rgba(0,0,0,.25); }.dp-modal--wide { width:min(100%,920px); }.dp-modal--sale { width:min(100%,900px); }.dp-modal__header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:17px 21px; border-bottom:1px solid var(--dp-border); background:var(--dp-surface); }.dp-modal__header h2 { margin:0; color:var(--dp-text); font-size:18px; font-weight:850; }.dp-close { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border:1px solid var(--dp-border); border-radius:9px; color:var(--dp-muted); background:var(--dp-surface-soft); }.dp-modal__body { overflow:auto; padding:19px 21px; }.dp-section-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }.dp-section-title > div { display:flex; align-items:center; gap:9px; color:var(--dp-blue); }.dp-section-title strong { color:var(--dp-text); font-size:13px; }.dp-section-title small { display:grid; place-items:center; min-width:21px; height:21px; padding:0 5px; border-radius:7px; color:var(--dp-muted); background:var(--dp-surface-soft); font-size:10px; }.dp-section-title--notes { margin-top:22px; }.dp-sale-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }.dp-sale-card-wrap { min-width:0; }.dp-sale-card-wrap :deep(.sale-card) { height:100%; }.dp-inline-empty { padding:15px; border:1px dashed var(--dp-border); border-radius:10px; color:var(--dp-muted); font-size:11px; text-align:center; }
+.dp-overlay { position:fixed; z-index:1060; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(12,20,35,.58); backdrop-filter:blur(4px); }.dp-overlay--top { z-index:1080; }.dp-modal { display:flex; flex-direction:column; width:min(100%,560px); max-height:min(92vh,900px); overflow:hidden; border:1px solid var(--dp-border); border-radius:18px; background:var(--dp-surface); box-shadow:0 24px 80px rgba(0,0,0,.25); }.dp-modal--wide { width:min(100%,920px); }.dp-modal--sale { width:min(100%,900px); }.dp-modal--sale-card { width:min(100%,760px); }.dp-modal__header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:17px 21px; border-bottom:1px solid var(--dp-border); background:var(--dp-surface); }.dp-modal__header h2 { margin:0; color:var(--dp-text); font-size:18px; font-weight:850; }.dp-close { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border:1px solid var(--dp-border); border-radius:9px; color:var(--dp-muted); background:var(--dp-surface-soft); }.dp-modal__body { overflow:auto; padding:19px 21px; }.dp-section-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }.dp-section-title > div { display:flex; align-items:center; gap:9px; color:var(--dp-blue); }.dp-section-title strong { color:var(--dp-text); font-size:13px; }.dp-section-title small { display:grid; place-items:center; min-width:21px; height:21px; padding:0 5px; border-radius:7px; color:var(--dp-muted); background:var(--dp-surface-soft); font-size:10px; }.dp-section-title--notes { margin-top:22px; }.dp-sale-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }.dp-sale-card-wrap { min-width:0; border-radius:12px; }.dp-sale-card-wrap :deep(.sale-card) { height:100%; }
+.dp-sale-card-wrap.is-target-sale { outline:3px solid var(--dp-blue); outline-offset:3px; box-shadow:0 0 0 6px rgba(36,87,214,.12); animation:dp-target-pulse 1.8s ease-in-out 2; }
+@keyframes dp-target-pulse { 0%,100% { box-shadow:0 0 0 3px rgba(36,87,214,.08); } 50% { box-shadow:0 0 0 8px rgba(36,87,214,.2); } }
+.delivery-planning.is-dark .dp-sale-card-wrap.is-target-sale { box-shadow:0 0 0 6px rgba(109,145,255,.18); }.dp-inline-empty { padding:15px; border:1px dashed var(--dp-border); border-radius:10px; color:var(--dp-muted); font-size:11px; text-align:center; }
 .dp-note-list { display:grid; gap:8px; }.dp-note-item { display:flex; align-items:flex-start; gap:11px; padding:12px; border:1px solid var(--dp-border); border-left:3px solid #8794a8; border-radius:11px; background:var(--dp-surface); }.dp-note-item.priority-important { border-left-color:#e39a32; }.dp-note-item.priority-urgent { border-left-color:#df4558; }.dp-note-item.is-completed { opacity:.65; }.dp-note-check { flex:0 0 25px; width:25px; height:25px; padding:0; border:0; color:var(--dp-muted); background:transparent; font-size:17px; }.dp-note-item.is-completed .dp-note-check { color:#1b9b69; }.dp-note-item__content { flex:1; min-width:0; }.dp-note-item__title { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }.dp-note-item__title strong { color:var(--dp-text); font-size:12px; }.dp-note-item p { margin:6px 0 0; color:var(--dp-muted); font-size:11px; white-space:pre-wrap; }.dp-note-item small { display:block; margin-top:6px; color:var(--dp-muted); font-size:9px; }.dp-priority { padding:3px 6px; border-radius:5px; color:#69778d; background:var(--dp-surface-soft); font-size:8px; font-weight:800; }.dp-priority.priority-important { color:#a66a13; background:#fff4df; }.dp-priority.priority-urgent { color:#c9364a; background:#ffedf0; }.dp-note-item.is-completed .dp-note-item__title strong { text-decoration:line-through; }.dp-note-item__actions { display:flex; gap:3px; }.dp-note-item__actions button { display:grid; place-items:center; width:28px; height:28px; border:0; border-radius:7px; color:var(--dp-muted); background:transparent; }.dp-note-item__actions button:hover { color:var(--dp-blue); background:var(--dp-surface-soft); }
 .dp-field { display:grid; gap:6px; margin-bottom:13px; }.dp-field > span { color:var(--dp-text); font-size:11px; font-weight:800; }.dp-field > span small { color:var(--dp-muted); font-weight:500; }.dp-field .form-control,.dp-field .form-select { min-height:43px; border-color:var(--dp-border); border-radius:9px; color:var(--dp-text); background-color:var(--dp-surface); font-size:12px; box-shadow:none; }.dp-field textarea.form-control { min-height:88px; }.dp-form-hint { display:flex; align-items:center; gap:8px; margin:4px 0 15px; padding:10px; border-radius:9px; color:var(--dp-muted); background:var(--dp-surface-soft); font-size:10px; }.dp-form-hint i { color:var(--dp-blue); }.dp-modal__footer { display:flex; justify-content:flex-end; gap:8px; padding-top:14px; border-top:1px solid var(--dp-border); }.dp-modal--sale .dp-modal__body { padding:16px; }
 .dp-loading--inline { min-height:38px; justify-content:flex-start; padding:0 12px; margin:0 0 10px; border:1px solid var(--dp-border); border-radius:10px; background:var(--dp-surface); font-size:11px; }

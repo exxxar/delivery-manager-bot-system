@@ -329,6 +329,7 @@ Route::middleware(['auth:sanctum','bot.user'])->group(function(){
             // Список всех продаж
             Route::get('/', [SaleController::class, 'index']);
             Route::get('/drafts', [SaleController::class, 'drafts']);
+            Route::get('/upcoming-reminders', [SaleController::class, 'upcomingReminders']);
             Route::get('/bad-sales', [SaleController::class, 'getBadSales']);
             Route::get('/incomplete', [SaleController::class, 'incomplete']);
             Route::post('/bulk-delete', [SaleController::class, 'bulkDelete']);

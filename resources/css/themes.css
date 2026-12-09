@@ -6815,6 +6815,66 @@ html[data-theme="dark"] .trash-sort-btn:focus-visible {
     }
 }
 
+/* Тёмная тема */
+html[data-theme="dark"] .update-modal__title-icon,
+html[data-theme="dark"] .update-modal__hero-icon {
+    background: rgba(96, 165, 250, 0.14);
+    color: #7db4ff;
+}
+
+html[data-theme="dark"] .update-modal__eyebrow {
+    color: #82b4ff;
+}
+
+html[data-theme="dark"] .update-modal__version-row {
+    background: #202b3b;
+    border-color: #344257;
+    color: #bdc9d9;
+}
+
+html[data-theme="dark"] .update-modal__version-row code {
+    background: #2d3b50;
+    color: #dce8f8;
+}
+
+html[data-theme="dark"] .update-modal__version-row--new {
+    background: #1d3554;
+    border-color: #365d91;
+    color: #a9ccff;
+}
+
+html[data-theme="dark"] .update-modal__version-row--new code {
+    background: #294b75;
+    color: #c6deff;
+}
+
+html[data-theme="dark"] .update-modal__message {
+    color: #c2ccda;
+}
+
+html[data-theme="dark"] .update-modal__note {
+    color: #8493a8;
+}
+
+html[data-theme="dark"] .update-modal__action {
+    background: linear-gradient(135deg, #3979d9, #6550c9);
+    color: #fff;
+}
+
+html[data-theme="dark"] .update-modal__action:hover {
+    filter: brightness(1.15);
+}
+
+html[data-theme="dark"] #updateModalTitle {
+    color:white;
+}
+html[data-theme="dark"]  .update-modal .modal-body,
+html[data-theme="dark"] .update-modal .modal-footer {
+    background: #273449;
+}
+
+
+
 html[data-theme=dark]  #app,
 html[data-theme=dark] .account-page,
 html[data-theme=dark] .admin-dashboard {

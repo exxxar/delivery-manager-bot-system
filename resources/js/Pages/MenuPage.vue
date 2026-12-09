@@ -14,7 +14,7 @@ import MenuSupplier from "@/Components/MenuSupplier.vue";
 import MenuSuperAdmin from "@/Components/MenuSuperAdmin.vue";
 import RoleSwitcher from "@/Components/Users/RoleSwitcher.vue";
 import FontSettingsModal from "@/Components/Settings/FontSettingsModal.vue";
-
+import SaleRemindersWidget from "@/Components/Sales/SaleRemindersWidget.vue";
 const { t } = useI18n();
 const router = useRouter();
 
@@ -174,6 +174,8 @@ onMounted(async () => {
         </template>
 
         <FontSettingsModal />
+
+        <SaleRemindersWidget />
     </main>
 </template>
 
