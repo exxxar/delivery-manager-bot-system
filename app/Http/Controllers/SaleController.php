@@ -1156,7 +1156,9 @@ class SaleController extends Controller
         // Статус сделки в зависимости от даты доставки
         if ($isAlreadyDelivered) {
             $data["status"] = "completed";
-        } elseif (!empty($validated["planned_delivery_date"])) {
+        }
+
+        if (!empty($validated["planned_delivery_date"])) {
             $data["status"] = "planned";
         }
 
