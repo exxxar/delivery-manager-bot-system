@@ -83,35 +83,34 @@
             <span class="dp-spinner"></span> Обновляем сводку…
         </div>
 
-        <template>
-            <!-- МЕСЯЧНЫЙ КАЛЕНДАРЬ -->
-            <div v-if="activeView === 'calendar'" class="dp-calendar">
-                <div class="dp-weekdays">
-                    <span v-for="day in weekDays" :key="day">{{ day }}</span>
-                </div>
-                <div class="dp-calendar__grid">
-                    <button
-                        v-for="day in calendarDays"
-                        :key="day.date"
-                        type="button"
-                        class="dp-day"
-                        :class="{
+        <!-- МЕСЯЧНЫЙ КАЛЕНДАРЬ -->
+        <div v-if="activeView === 'calendar'" class="dp-calendar">
+            <div class="dp-weekdays">
+                <span v-for="day in weekDays" :key="day">{{ day }}</span>
+            </div>
+            <div class="dp-calendar__grid">
+                <button
+                    v-for="day in calendarDays"
+                    :key="day.date"
+                    type="button"
+                    class="dp-day"
+                    :class="{
                             'is-outside': !day.inMonth,
                             'is-today': day.isToday,
                             'has-items': day.salesCount || day.notes.length
                         }"
-                        @click="openDay(day.date)"
-                    >
+                    @click="openDay(day.date)"
+                >
                         <span class="dp-day__top">
                             <b>{{ day.dayNumber }}</b>
                             <span v-if="day.salesCount" class="dp-day__count">{{ day.salesCount }} достав.</span>
                         </span>
-                        <span v-if="day.salesCount" class="dp-day__sales">
+                    <span v-if="day.salesCount" class="dp-day__sales">
                             <span class="dp-delivery-chip">
                                 <i class="fa-solid fa-truck"></i>{{ day.salesCount }} доставок · открыть
                             </span>
                         </span>
-                        <span v-if="day.notes.length" class="dp-day__notes">
+                    <span v-if="day.notes.length" class="dp-day__notes">
                             <span
                                 v-for="note in day.notes.slice(0, 3)"
                                 :key="note.id"
@@ -121,63 +120,62 @@
                             ></span>
                             <small>{{ day.notes.length }} замет.</small>
                         </span>
-                        <span v-if="!day.salesCount && !day.notes.length" class="dp-day__empty">—</span>
-                    </button>
-                </div>
-                <div class="dp-legend">
-                    <span><i class="dp-legend__dot dp-legend__dot--delivery"></i> {{ planningMode === 'planned' ? 'Планируемая доставка' : 'Актуальная доставка' }}</span>
-                    <span><i class="dp-legend__dot dp-legend__dot--normal"></i> Обычная заметка</span>
-                    <span><i class="dp-legend__dot dp-legend__dot--important"></i> Важная</span>
-                    <span><i class="dp-legend__dot dp-legend__dot--urgent"></i> Срочная</span>
-                </div>
+                    <span v-if="!day.salesCount && !day.notes.length" class="dp-day__empty">—</span>
+                </button>
             </div>
+            <div class="dp-legend">
+                <span><i class="dp-legend__dot dp-legend__dot--delivery"></i> {{ planningMode === 'planned' ? 'Планируемая доставка' : 'Актуальная доставка' }}</span>
+                <span><i class="dp-legend__dot dp-legend__dot--normal"></i> Обычная заметка</span>
+                <span><i class="dp-legend__dot dp-legend__dot--important"></i> Важная</span>
+                <span><i class="dp-legend__dot dp-legend__dot--urgent"></i> Срочная</span>
+            </div>
+        </div>
 
-            <!-- СПИСОК ПО ДАТАМ -->
-            <div v-else-if="activeView === 'date'" class="dp-groups">
-                <article v-for="group in dateGroups" :key="group.date" class="dp-group">
-                    <button class="dp-group__heading" type="button" @click="openDay(group.date)">
-                        <span class="dp-group__date"><b>{{ formatDayNumber(group.date) }}</b><span>{{ formatWeekday(group.date) }}</span></span>
-                        <span class="dp-group__meta">{{ group.count }} доставок · {{ notesForDate(group.date).length }} заметок</span>
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                    <div class="dp-group__sales">
-                        <div v-for="note in notesForDate(group.date)" :key="`note-${note.id}`" class="dp-note-row" :class="`priority-${note.priority}`">
-                            <i class="fa-regular fa-note-sticky"></i><span :class="{ 'is-completed': note.is_completed }">{{ note.title }}</span><small>{{ priorityLabel(note.priority) }}</small>
+        <!-- СПИСОК ПО ДАТАМ -->
+        <div v-else-if="activeView === 'date'" class="dp-groups">
+            <article v-for="group in dateGroups" :key="group.date" class="dp-group">
+                <button class="dp-group__heading" type="button" @click="openDay(group.date)">
+                    <span class="dp-group__date"><b>{{ formatDayNumber(group.date) }}</b><span>{{ formatWeekday(group.date) }}</span></span>
+                    <span class="dp-group__meta">{{ group.count }} доставок · {{ notesForDate(group.date).length }} заметок</span>
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+                <div class="dp-group__sales">
+                    <div v-for="note in notesForDate(group.date)" :key="`note-${note.id}`" class="dp-note-row" :class="`priority-${note.priority}`">
+                        <i class="fa-regular fa-note-sticky"></i><span :class="{ 'is-completed': note.is_completed }">{{ note.title }}</span><small>{{ priorityLabel(note.priority) }}</small>
+                    </div>
+                    <div v-if="!group.count && !notesForDate(group.date).length" class="dp-inline-empty">На эту дату нет доставок и заметок.</div>
+                </div>
+            </article>
+            <div v-if="!dateGroups.length" class="dp-empty-state"><i class="fa-regular fa-calendar-xmark"></i><strong>Доставок пока нет</strong><span>{{ planningMode === 'planned' ? 'В этом месяце нет планируемых доставок.' : 'В этом месяце нет актуальных доставок.' }}</span></div>
+        </div>
+
+        <!-- ГРУППИРОВКА ПО АДМИНИСТРАТОРАМ -->
+        <div v-else class="dp-groups">
+            <article v-for="agent in agentGroups" :key="agent.agent_id ?? 'without-agent'" class="dp-agent-group">
+                <button type="button" class="dp-agent-group__toggle" @click="openAgent(agent)">
+                    <header>
+                        <span class="dp-agent-avatar"><i class="fa-solid fa-user"></i></span>
+                        <div><strong>{{ agent.agent_name }}</strong><small>{{ agent.count }} доставок</small></div>
+                        <i class="fa-solid" :class="selectedAgentId === (agent.agent_id ?? 0) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                    </header>
+                </button>
+                <div v-if="selectedAgentId === (agent.agent_id ?? 0)" class="dp-agent-group__sales">
+                    <div v-if="selectedAgentLoading" class="dp-inline-loading"><span class="dp-spinner"></span> Загружаем сделки…</div>
+                    <template v-else>
+                        <div v-for="sale in selectedAgentSales" :key="sale.id" class="dp-sale-row">
+                            <div><strong>{{ sale.title || `Сделка #${sale.id}` }}</strong><small>{{ formatDate(saleDate(sale)) }} · #{{ sale.id }}</small></div>
+                            <span class="dp-status" :class="`status-${sale.status}`">{{ saleStatuses[sale.status] || sale.status }}</span>
+                            <button type="button" class="dp-icon-btn" title="Редактировать сделку" @click="editSale(sale)"><i class="fa-regular fa-pen-to-square"></i></button>
                         </div>
-                        <div v-if="!group.count && !notesForDate(group.date).length" class="dp-inline-empty">На эту дату нет доставок и заметок.</div>
-                    </div>
-                </article>
-                <div v-if="!dateGroups.length" class="dp-empty-state"><i class="fa-regular fa-calendar-xmark"></i><strong>Доставок пока нет</strong><span>{{ planningMode === 'planned' ? 'В этом месяце нет планируемых доставок.' : 'В этом месяце нет актуальных доставок.' }}</span></div>
-            </div>
-
-            <!-- ГРУППИРОВКА ПО АДМИНИСТРАТОРАМ -->
-            <div v-else class="dp-groups">
-                <article v-for="agent in agentGroups" :key="agent.agent_id ?? 'without-agent'" class="dp-agent-group">
-                    <button type="button" class="dp-agent-group__toggle" @click="openAgent(agent)">
-                        <header>
-                            <span class="dp-agent-avatar"><i class="fa-solid fa-user"></i></span>
-                            <div><strong>{{ agent.agent_name }}</strong><small>{{ agent.count }} доставок</small></div>
-                            <i class="fa-solid" :class="selectedAgentId === (agent.agent_id ?? 0) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
-                        </header>
-                    </button>
-                    <div v-if="selectedAgentId === (agent.agent_id ?? 0)" class="dp-agent-group__sales">
-                        <div v-if="selectedAgentLoading" class="dp-inline-loading"><span class="dp-spinner"></span> Загружаем сделки…</div>
-                        <template v-else>
-                            <div v-for="sale in selectedAgentSales" :key="sale.id" class="dp-sale-row">
-                                <div><strong>{{ sale.title || `Сделка #${sale.id}` }}</strong><small>{{ formatDate(saleDate(sale)) }} · #{{ sale.id }}</small></div>
-                                <span class="dp-status" :class="`status-${sale.status}`">{{ saleStatuses[sale.status] || sale.status }}</span>
-                                <button type="button" class="dp-icon-btn" title="Редактировать сделку" @click="editSale(sale)"><i class="fa-regular fa-pen-to-square"></i></button>
-                            </div>
-                            <div v-if="!selectedAgentSales.length" class="dp-inline-empty">Сделок нет.</div>
-                            <div v-if="selectedAgentData && selectedAgentData.current_page < selectedAgentData.last_page" class="dp-load-more">
-                                <button type="button" class="dp-btn dp-btn--light dp-btn--small" @click="loadAgentPage(selectedAgentData.current_page + 1)">Показать ещё</button>
-                            </div>
-                        </template>
-                    </div>
-                </article>
-                <div v-if="!agentGroups.length" class="dp-empty-state"><i class="fa-solid fa-users"></i><strong>Нет доставок по администраторам</strong><span>{{ planningMode === 'planned' ? 'Добавьте плановые даты в сделки, чтобы они появились здесь.' : 'В этом периоде нет завершённых доставок с фактической датой.' }}</span></div>
-            </div>
-        </template>
+                        <div v-if="!selectedAgentSales.length" class="dp-inline-empty">Сделок нет.</div>
+                        <div v-if="selectedAgentData && selectedAgentData.current_page < selectedAgentData.last_page" class="dp-load-more">
+                            <button type="button" class="dp-btn dp-btn--light dp-btn--small" @click="loadAgentPage(selectedAgentData.current_page + 1)">Показать ещё</button>
+                        </div>
+                    </template>
+                </div>
+            </article>
+            <div v-if="!agentGroups.length" class="dp-empty-state"><i class="fa-solid fa-users"></i><strong>Нет доставок по администраторам</strong><span>{{ planningMode === 'planned' ? 'Добавьте плановые даты в сделки, чтобы они появились здесь.' : 'В этом периоде нет завершённых доставок с фактической датой.' }}</span></div>
+        </div>
 
         <!-- ДЕТАЛИ ВЫБРАННОГО ДНЯ -->
         <div v-if="selectedDate" class="dp-overlay" @click.self="selectedDate = null">
