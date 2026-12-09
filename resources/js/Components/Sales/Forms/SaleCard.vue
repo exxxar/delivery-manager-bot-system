@@ -412,8 +412,8 @@ export default {
 }
 
 .status--planned {
-    color: #06ccde;
-    background: #fff2cc;
+    color: #ffffff;
+    background: #CDDC39;
 }
 
 .status--pending {

@@ -73,9 +73,11 @@
             </div>
 
             <div class="dp-month-nav">
-                <button type="button" aria-label="Предыдущий месяц" @click="changeMonth(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                <button type="button" aria-label="Предыдущий месяц" @click="changeMonth(-1)"><i
+                    class="fa-solid fa-chevron-left"></i></button>
                 <strong>{{ monthLabel }}</strong>
-                <button type="button" aria-label="Следующий месяц" @click="changeMonth(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                <button type="button" aria-label="Следующий месяц" @click="changeMonth(1)"><i
+                    class="fa-solid fa-chevron-right"></i></button>
             </div>
         </div>
 
@@ -124,7 +126,9 @@
                 </button>
             </div>
             <div class="dp-legend">
-                <span><i class="dp-legend__dot dp-legend__dot--delivery"></i> {{ planningMode === 'planned' ? 'Планируемая доставка' : 'Актуальная доставка' }}</span>
+                <span><i class="dp-legend__dot dp-legend__dot--delivery"></i> {{
+                        planningMode === 'planned' ? 'Планируемая доставка' : 'Актуальная доставка'
+                    }}</span>
                 <span><i class="dp-legend__dot dp-legend__dot--normal"></i> Обычная заметка</span>
                 <span><i class="dp-legend__dot dp-legend__dot--important"></i> Важная</span>
                 <span><i class="dp-legend__dot dp-legend__dot--urgent"></i> Срочная</span>
@@ -135,18 +139,28 @@
         <div v-else-if="activeView === 'date'" class="dp-groups">
             <article v-for="group in dateGroups" :key="group.date" class="dp-group">
                 <button class="dp-group__heading" type="button" @click="openDay(group.date)">
-                    <span class="dp-group__date"><b>{{ formatDayNumber(group.date) }}</b><span>{{ formatWeekday(group.date) }}</span></span>
+                    <span class="dp-group__date"><b>{{
+                            formatDayNumber(group.date)
+                        }}</b><span>{{ formatWeekday(group.date) }}</span></span>
                     <span class="dp-group__meta">{{ group.count }} доставок · {{ notesForDate(group.date).length }} заметок</span>
                     <i class="fa-solid fa-chevron-right"></i>
                 </button>
                 <div class="dp-group__sales">
-                    <div v-for="note in notesForDate(group.date)" :key="`note-${note.id}`" class="dp-note-row" :class="`priority-${note.priority}`">
-                        <i class="fa-regular fa-note-sticky"></i><span :class="{ 'is-completed': note.is_completed }">{{ note.title }}</span><small>{{ priorityLabel(note.priority) }}</small>
+                    <div v-for="note in notesForDate(group.date)" :key="`note-${note.id}`" class="dp-note-row"
+                         :class="`priority-${note.priority}`">
+                        <i class="fa-regular fa-note-sticky"></i><span :class="{ 'is-completed': note.is_completed }">{{
+                            note.title
+                        }}</span><small>{{ priorityLabel(note.priority) }}</small>
                     </div>
-                    <div v-if="!group.count && !notesForDate(group.date).length" class="dp-inline-empty">На эту дату нет доставок и заметок.</div>
+                    <div v-if="!group.count && !notesForDate(group.date).length" class="dp-inline-empty">На эту дату нет
+                        доставок и заметок.
+                    </div>
                 </div>
             </article>
-            <div v-if="!dateGroups.length" class="dp-empty-state"><i class="fa-regular fa-calendar-xmark"></i><strong>Доставок пока нет</strong><span>{{ planningMode === 'planned' ? 'В этом месяце нет планируемых доставок.' : 'В этом месяце нет актуальных доставок.' }}</span></div>
+            <div v-if="!dateGroups.length" class="dp-empty-state"><i class="fa-regular fa-calendar-xmark"></i><strong>Доставок
+                пока нет</strong><span>{{
+                    planningMode === 'planned' ? 'В этом месяце нет планируемых доставок.' : 'В этом месяце нет актуальных доставок.'
+                }}</span></div>
         </div>
 
         <!-- ГРУППИРОВКА ПО АДМИНИСТРАТОРАМ -->
@@ -156,42 +170,62 @@
                     <header>
                         <span class="dp-agent-avatar"><i class="fa-solid fa-user"></i></span>
                         <div><strong>{{ agent.agent_name }}</strong><small>{{ agent.count }} доставок</small></div>
-                        <i class="fa-solid" :class="selectedAgentId === (agent.agent_id ?? 0) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                        <i class="fa-solid"
+                           :class="selectedAgentId === (agent.agent_id ?? 0) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
                     </header>
                 </button>
                 <div v-if="selectedAgentId === (agent.agent_id ?? 0)" class="dp-agent-group__sales">
-                    <div v-if="selectedAgentLoading" class="dp-inline-loading"><span class="dp-spinner"></span> Загружаем сделки…</div>
+                    <div v-if="selectedAgentLoading" class="dp-inline-loading"><span class="dp-spinner"></span>
+                        Загружаем сделки…
+                    </div>
                     <template v-else>
                         <div v-for="sale in selectedAgentSales" :key="sale.id" class="dp-sale-row">
-                            <div><strong>{{ sale.title || `Сделка #${sale.id}` }}</strong><small>{{ formatDate(saleDate(sale)) }} · #{{ sale.id }}</small></div>
-                            <span class="dp-status" :class="`status-${sale.status}`">{{ saleStatuses[sale.status] || sale.status }}</span>
-                            <button type="button" class="dp-icon-btn" title="Редактировать сделку" @click="editSale(sale)"><i class="fa-regular fa-pen-to-square"></i></button>
+                            <div><strong>{{
+                                    sale.title || `Сделка #${sale.id}`
+                                }}</strong><small>{{ formatDate(saleDate(sale)) }} · #{{ sale.id }}</small></div>
+                            <span class="dp-status"
+                                  :class="`status-${sale.status}`">{{ saleStatuses[sale.status] || sale.status }}</span>
+                            <button type="button" class="dp-icon-btn" title="Редактировать сделку"
+                                    @click="editSale(sale)"><i class="fa-regular fa-pen-to-square"></i></button>
                         </div>
                         <div v-if="!selectedAgentSales.length" class="dp-inline-empty">Сделок нет.</div>
-                        <div v-if="selectedAgentData && selectedAgentData.current_page < selectedAgentData.last_page" class="dp-load-more">
-                            <button type="button" class="dp-btn dp-btn--light dp-btn--small" @click="loadAgentPage(selectedAgentData.current_page + 1)">Показать ещё</button>
+                        <div v-if="selectedAgentData && selectedAgentData.current_page < selectedAgentData.last_page"
+                             class="dp-load-more">
+                            <button type="button" class="dp-btn dp-btn--light dp-btn--small"
+                                    @click="loadAgentPage(selectedAgentData.current_page + 1)">Показать ещё
+                            </button>
                         </div>
                     </template>
                 </div>
             </article>
-            <div v-if="!agentGroups.length" class="dp-empty-state"><i class="fa-solid fa-users"></i><strong>Нет доставок по администраторам</strong><span>{{ planningMode === 'planned' ? 'Добавьте плановые даты в сделки, чтобы они появились здесь.' : 'В этом периоде нет завершённых доставок с фактической датой.' }}</span></div>
+            <div v-if="!agentGroups.length" class="dp-empty-state"><i class="fa-solid fa-users"></i><strong>Нет доставок
+                по администраторам</strong><span>{{
+                    planningMode === 'planned' ? 'Добавьте плановые даты в сделки, чтобы они появились здесь.' : 'В этом периоде нет завершённых доставок с фактической датой.'
+                }}</span></div>
         </div>
 
         <!-- ДЕТАЛИ ВЫБРАННОГО ДНЯ -->
         <div v-if="selectedDate" class="dp-overlay" @click.self="selectedDate = null">
-            <section class="dp-modal dp-modal--wide" role="dialog" aria-modal="true" :aria-label="`План на ${formatDate(selectedDate)}`">
+            <section class="dp-modal dp-modal--wide" role="dialog" aria-modal="true"
+                     :aria-label="`План на ${formatDate(selectedDate)}`">
                 <header class="dp-modal__header">
-                    <div><span class="dp-eyebrow">План на день</span><h2>{{ formatLongDate(selectedDate) }}</h2></div>
-                    <button type="button" class="dp-close" aria-label="Закрыть" @click="selectedDate = null"><i class="fa-solid fa-xmark"></i></button>
+                    <div><span class="dp-eyebrow">План на день</span>
+                        <h2>{{ formatLongDate(selectedDate) }}</h2></div>
+                    <button type="button" class="dp-close" aria-label="Закрыть" @click="selectedDate = null"><i
+                        class="fa-solid fa-xmark"></i></button>
                 </header>
                 <div class="dp-modal__body">
                     <div class="dp-section-title">
-                        <div><i class="fa-solid fa-truck-fast"></i><strong>Доставки</strong><small>{{ selectedDayData?.total ?? selectedDaySales.length }}</small></div>
+                        <div><i class="fa-solid fa-truck-fast"></i><strong>Доставки</strong><small>{{
+                                selectedDayData?.total ?? selectedDaySales.length
+                            }}</small></div>
                         <button type="button" class="dp-btn dp-btn--small dp-btn--primary" @click="openNewSale">
                             <i class="fa-solid fa-plus"></i> Добавить продажу
                         </button>
                     </div>
-                    <div v-if="selectedDayLoading" class="dp-inline-loading"><span class="dp-spinner"></span> Загружаем доставки за день…</div>
+                    <div v-if="selectedDayLoading" class="dp-inline-loading"><span class="dp-spinner"></span> Загружаем
+                        доставки за день…
+                    </div>
                     <div v-else-if="selectedDaySales.length" class="dp-sale-cards">
                         <div
                             v-for="sale in (selectedDate ? selectedDaySales : [])"
@@ -208,22 +242,47 @@
                                 @open-comments="$emit('open-sale-comments', $event)"
                             >
                                 <template #actions>
-                                    <button type="button" class="sale-card__menu-button" title="Редактировать" @click.stop="editSale(sale)"><i class="fa-solid fa-pen"></i></button>
+                                    <button type="button" class="sale-card__menu-button" title="Редактировать"
+                                            @click.stop="editSale(sale)"><i class="fa-solid fa-pen"></i></button>
                                 </template>
                             </SaleCard>
                         </div>
                     </div>
                     <div v-else-if="!selectedDayLoading" class="dp-inline-empty">На эту дату доставок нет.</div>
-                    <div v-if="selectedDayData && selectedDayData.current_page < selectedDayData.last_page" class="dp-load-more">
-                        <button type="button" class="dp-btn dp-btn--light dp-btn--small" :disabled="selectedDayLoading" @click="loadDayPage(selectedDayData.current_page + 1)">Показать ещё</button>
+                    <div v-if="selectedDayData && selectedDayData.current_page < selectedDayData.last_page"
+                         class="dp-load-more">
+                        <button type="button" class="dp-btn dp-btn--light dp-btn--small" :disabled="selectedDayLoading"
+                                @click="loadDayPage(selectedDayData.current_page + 1)">Показать ещё
+                        </button>
                     </div>
 
-                    <div class="dp-section-title dp-section-title--notes"><div><i class="fa-regular fa-note-sticky"></i><strong>Мои заметки</strong><small>{{ selectedDayNotes.length }}</small></div><button type="button" class="dp-btn dp-btn--small dp-btn--primary" @click="openNewNote"><i class="fa-solid fa-plus"></i> Добавить</button></div>
+                    <div class="dp-section-title dp-section-title--notes">
+                        <div><i class="fa-regular fa-note-sticky"></i><strong>Мои
+                            заметки</strong><small>{{ selectedDayNotes.length }}</small></div>
+                        <button type="button" class="dp-btn dp-btn--small dp-btn--primary" @click="openNewNote"><i
+                            class="fa-solid fa-plus"></i> Добавить
+                        </button>
+                    </div>
                     <div v-if="selectedDayNotes.length" class="dp-note-list">
-                        <article v-for="note in selectedDayNotes" :key="note.id" class="dp-note-item" :class="[`priority-${note.priority}`, { 'is-completed': note.is_completed }]">
-                            <button type="button" class="dp-note-check" :aria-label="note.is_completed ? 'Вернуть в работу' : 'Отметить выполненной'" @click="toggleNote(note)"><i :class="note.is_completed ? 'fa-solid fa-check-circle' : 'fa-regular fa-circle'"></i></button>
-                            <div class="dp-note-item__content"><div class="dp-note-item__title"><strong>{{ note.title }}</strong><span class="dp-priority" :class="`priority-${note.priority}`">{{ priorityLabel(note.priority) }}</span></div><p v-if="note.body">{{ note.body }}</p><small v-if="note.sale">Связана со сделкой #{{ note.sale.id }} · {{ note.sale.title }}</small></div>
-                            <div class="dp-note-item__actions"><button type="button" title="Изменить" @click="editNote(note)"><i class="fa-regular fa-pen-to-square"></i></button><button type="button" title="Удалить" @click="deleteNote(note)"><i class="fa-regular fa-trash-can"></i></button></div>
+                        <article v-for="note in selectedDayNotes" :key="note.id" class="dp-note-item"
+                                 :class="[`priority-${note.priority}`, { 'is-completed': note.is_completed }]">
+                            <button type="button" class="dp-note-check"
+                                    :aria-label="note.is_completed ? 'Вернуть в работу' : 'Отметить выполненной'"
+                                    @click="toggleNote(note)"><i
+                                :class="note.is_completed ? 'fa-solid fa-check-circle' : 'fa-regular fa-circle'"></i>
+                            </button>
+                            <div class="dp-note-item__content">
+                                <div class="dp-note-item__title"><strong>{{ note.title }}</strong><span
+                                    class="dp-priority"
+                                    :class="`priority-${note.priority}`">{{ priorityLabel(note.priority) }}</span></div>
+                                <p v-if="note.body">{{ note.body }}</p><small v-if="note.sale">Связана со сделкой
+                                #{{ note.sale.id }} · {{ note.sale.title }}</small></div>
+                            <div class="dp-note-item__actions">
+                                <button type="button" title="Изменить" @click="editNote(note)"><i
+                                    class="fa-regular fa-pen-to-square"></i></button>
+                                <button type="button" title="Удалить" @click="deleteNote(note)"><i
+                                    class="fa-regular fa-trash-can"></i></button>
+                            </div>
                         </article>
                     </div>
                     <div v-else class="dp-inline-empty">На этот день личных заметок нет.</div>
@@ -232,14 +291,17 @@
         </div>
 
         <!-- КАРТОЧКА СДЕЛКИ, ОТКРЫТАЯ ИЗ НАПОМИНАНИЯ -->
-        <div v-if="saleCardModalOpen && focusedSale" class="dp-overlay dp-overlay--top" @click.self="closeSaleCardModal">
-            <section class="dp-modal dp-modal--sale-card" role="dialog" aria-modal="true" :aria-label="`Сделка #${focusedSale.id}`">
+        <div v-if="saleCardModalOpen && focusedSale" class="dp-overlay dp-overlay--top"
+             @click.self="closeSaleCardModal">
+            <section class="dp-modal dp-modal--sale-card" role="dialog" aria-modal="true"
+                     :aria-label="`Сделка #${focusedSale.id}`">
                 <header class="dp-modal__header">
                     <div>
                         <span class="dp-eyebrow">Карточка сделки</span>
                         <h2>{{ focusedSale.title || `Сделка #${focusedSale.id}` }}</h2>
                     </div>
-                    <button type="button" class="dp-close" aria-label="Закрыть карточку" @click="closeSaleCardModal"><i class="fa-solid fa-xmark"></i></button>
+                    <button type="button" class="dp-close" aria-label="Закрыть карточку" @click="closeSaleCardModal"><i
+                        class="fa-solid fa-xmark"></i></button>
                 </header>
                 <div class="dp-modal__body">
                     <SaleCard
@@ -250,7 +312,8 @@
                         @open-comments="$emit('open-sale-comments', $event)"
                     >
                         <template #actions>
-                            <button type="button" class="sale-card__menu-button" title="Редактировать" @click.stop="editSale(focusedSale)"><i class="fa-solid fa-pen"></i></button>
+                            <button type="button" class="sale-card__menu-button" title="Редактировать"
+                                    @click.stop="editSale(focusedSale)"><i class="fa-solid fa-pen"></i></button>
                         </template>
                     </SaleCard>
                 </div>
@@ -260,15 +323,46 @@
         <!-- СОЗДАНИЕ / РЕДАКТИРОВАНИЕ ЛИЧНОЙ ЗАМЕТКИ -->
         <div v-if="noteModalOpen" class="dp-overlay dp-overlay--top" @click.self="noteModalOpen = false">
             <section class="dp-modal dp-modal--note" role="dialog" aria-modal="true" aria-label="Личная заметка">
-                <header class="dp-modal__header"><div><span class="dp-eyebrow">Только для вас</span><h2>{{ noteForm.id ? 'Изменить заметку' : 'Новая заметка' }}</h2></div><button type="button" class="dp-close" @click="noteModalOpen = false"><i class="fa-solid fa-xmark"></i></button></header>
+                <header class="dp-modal__header">
+                    <div><span class="dp-eyebrow">Только для вас</span>
+                        <h2>{{ noteForm.id ? 'Изменить заметку' : 'Новая заметка' }}</h2></div>
+                    <button type="button" class="dp-close" @click="noteModalOpen = false"><i
+                        class="fa-solid fa-xmark"></i></button>
+                </header>
                 <form class="dp-modal__body" @submit.prevent="saveNote">
-                    <label class="dp-field"><span>Дата</span><input v-model="noteForm.note_date" type="date" class="form-control" required></label>
-                    <label class="dp-field"><span>Заголовок</span><input v-model.trim="noteForm.title" type="text" class="form-control" maxlength="180" placeholder="Например, позвонить клиенту" required></label>
-                    <label class="dp-field"><span>Описание</span><textarea v-model="noteForm.body" class="form-control" rows="3" placeholder="Подробности, телефон, что не забыть…"></textarea></label>
-                    <label class="dp-field"><span>Приоритет</span><select v-model="noteForm.priority" class="form-select"><option value="normal">Обычный</option><option value="important">Важный</option><option value="urgent">Срочный</option></select></label>
-                    <label class="dp-field"><span>Связать со сделкой <small>(необязательно)</small></span><select v-model.number="noteForm.sale_id" class="form-select"><option :value="null">Без привязки</option><option v-for="sale in (selectedDate ? selectedDaySales : [])" :key="sale.id" :value="sale.id">#{{ sale.id }} — {{ sale.title || 'Без названия' }}</option></select></label>
-                    <div class="dp-form-hint"><i class="fa-solid fa-lock"></i> Заметку видите только вы. Она не изменит плановую дату доставки.</div>
-                    <footer class="dp-modal__footer"><button type="button" class="dp-btn dp-btn--light" @click="noteModalOpen = false">Отмена</button><button type="submit" class="dp-btn dp-btn--primary" :disabled="notesStore.saving || !noteForm.title"><i class="fa-solid fa-check"></i>{{ notesStore.saving ? 'Сохраняем…' : 'Сохранить заметку' }}</button></footer>
+                    <label class="dp-field"><span>Дата</span><input v-model="noteForm.note_date" type="date"
+                                                                    class="form-control" required></label>
+                    <label class="dp-field"><span>Заголовок</span><input v-model.trim="noteForm.title" type="text"
+                                                                         class="form-control" maxlength="180"
+                                                                         placeholder="Например, позвонить клиенту"
+                                                                         required></label>
+                    <label class="dp-field"><span>Описание</span><textarea v-model="noteForm.body" class="form-control"
+                                                                           rows="3"
+                                                                           placeholder="Подробности, телефон, что не забыть…"></textarea></label>
+                    <label class="dp-field"><span>Приоритет</span><select v-model="noteForm.priority"
+                                                                          class="form-select">
+                        <option value="normal">Обычный</option>
+                        <option value="important">Важный</option>
+                        <option value="urgent">Срочный</option>
+                    </select></label>
+                    <label class="dp-field"><span>Связать со сделкой <small>(необязательно)</small></span><select
+                        v-model.number="noteForm.sale_id" class="form-select">
+                        <option :value="null">Без привязки</option>
+                        <option v-for="sale in (selectedDate ? selectedDaySales : [])" :key="sale.id" :value="sale.id">
+                            #{{ sale.id }} — {{ sale.title || 'Без названия' }}
+                        </option>
+                    </select></label>
+                    <div class="dp-form-hint"><i class="fa-solid fa-lock"></i> Заметку видите только вы. Она не изменит
+                        плановую дату доставки.
+                    </div>
+                    <footer class="dp-modal__footer">
+                        <button type="button" class="dp-btn dp-btn--light" @click="noteModalOpen = false">Отмена
+                        </button>
+                        <button type="submit" class="dp-btn dp-btn--primary"
+                                :disabled="notesStore.saving || !noteForm.title"><i
+                            class="fa-solid fa-check"></i>{{ notesStore.saving ? 'Сохраняем…' : 'Сохранить заметку' }}
+                        </button>
+                    </footer>
                 </form>
             </section>
         </div>
@@ -278,10 +372,13 @@
             <section class="dp-modal dp-modal--sale" role="dialog" aria-modal="true" aria-label="Редактирование сделки">
                 <header class="dp-modal__header">
                     <div>
-                        <span class="dp-eyebrow">{{ editingSale ? `Сделка #${editingSale.id}` : 'Новая продажа' }}</span>
+                        <span class="dp-eyebrow">{{
+                                editingSale ? `Сделка #${editingSale.id}` : 'Новая продажа'
+                            }}</span>
                         <h2>{{ editingSale ? 'Редактирование доставки' : 'Создание продажи' }}</h2>
                     </div>
-                    <button type="button" class="dp-close" @click="saleFormOpen = false"><i class="fa-solid fa-xmark"></i></button>
+                    <button type="button" class="dp-close" @click="saleFormOpen = false"><i
+                        class="fa-solid fa-xmark"></i></button>
                 </header>
                 <div class="dp-modal__body">
                     <SaleForm
@@ -299,8 +396,8 @@
 <script>
 import SaleCard from '../Components/Sales/Forms/SaleCard.vue'
 import SaleForm from '../Components/Sales/SaleForm.vue'
-import { useSalesStore } from '@/stores/sales'
-import { usePersonalCalendarNotesStore } from '@/stores/personalCalendarNotes'
+import {useSalesStore} from '@/stores/sales'
+import {usePersonalCalendarNotesStore} from '@/stores/personalCalendarNotes'
 
 const pad = value => String(value).padStart(2, '0')
 const toYmd = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -311,7 +408,7 @@ const parseYmd = value => {
 
 export default {
     name: 'DeliveryPlanning',
-    components: { SaleCard, SaleForm },
+    components: {SaleCard, SaleForm},
     emits: ['open-sale-comments'],
     data() {
         const now = new Date()
@@ -352,7 +449,7 @@ export default {
     },
     computed: {
         monthLabel() {
-            return new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(this.currentMonth)
+            return new Intl.DateTimeFormat('ru-RU', {month: 'long', year: 'numeric'}).format(this.currentMonth)
                 .replace(/^./, char => char.toUpperCase())
         },
         rangeStart() {
@@ -416,7 +513,7 @@ export default {
             }
             return [...groups.entries()]
                 .sort((a, b) => a[0].localeCompare(b[0]))
-                .map(([date, count]) => ({ date, count }))
+                .map(([date, count]) => ({date, count}))
         },
         agentGroups() {
             return this.salesStore.planningData?.by_agent || []
@@ -442,14 +539,14 @@ export default {
         this.themeObserver = new MutationObserver(() => {
             this.isDark = document.documentElement.getAttribute('data-theme') === 'dark'
         })
-        this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+        this.themeObserver.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']})
     },
     beforeUnmount() {
         this.themeObserver?.disconnect()
     },
     methods: {
         emptyNoteForm() {
-            return { id: null, note_date: toYmd(new Date()), title: '', body: '', priority: 'normal', sale_id: null }
+            return {id: null, note_date: toYmd(new Date()), title: '', body: '', priority: 'normal', sale_id: null}
         },
         async openSaleFromRoute() {
             const rawId = this.$route?.query?.sale_id
@@ -467,7 +564,7 @@ export default {
 
             // Для перехода из напоминания нужны и ID сделки, и её плановая дата.
             if (!Number.isInteger(saleId) || saleId <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(saleDate)) {
-                console.warn('Некорректные параметры перехода к сделке:', { sale_id: rawId, sale_date: rawDate })
+                console.warn('Некорректные параметры перехода к сделке:', {sale_id: rawId, sale_date: rawDate})
                 await this.loadData()
                 return
             }
@@ -511,7 +608,7 @@ export default {
 
             await this.$nextTick()
             const targetElement = this.$el.querySelector(`[data-sale-id="${saleId}"]`)
-            targetElement?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+            targetElement?.scrollIntoView?.({behavior: 'smooth', block: 'center'})
         },
         closeSaleCardModal() {
             this.saleCardModalOpen = false
@@ -724,20 +821,29 @@ export default {
         },
         formatDate(value) {
             if (!value) return 'Дата не указана'
-            return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).format(parseYmd(value))
+            return new Intl.DateTimeFormat('ru-RU', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            }).format(parseYmd(value))
         },
         formatLongDate(value) {
-            return new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(parseYmd(value))
+            return new Intl.DateTimeFormat('ru-RU', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            }).format(parseYmd(value))
                 .replace(/^./, char => char.toUpperCase())
         },
         formatWeekday(value) {
-            return new Intl.DateTimeFormat('ru-RU', { weekday: 'long' }).format(parseYmd(value))
+            return new Intl.DateTimeFormat('ru-RU', {weekday: 'long'}).format(parseYmd(value))
         },
         formatDayNumber(value) {
-            return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(parseYmd(value))
+            return new Intl.DateTimeFormat('ru-RU', {day: 'numeric', month: 'long'}).format(parseYmd(value))
         },
         priorityLabel(priority) {
-            return ({ normal: 'Обычная', important: 'Важная', urgent: 'Срочная' })[priority] || 'Обычная'
+            return ({normal: 'Обычная', important: 'Важная', urgent: 'Срочная'})[priority] || 'Обычная'
         },
     }
 }
@@ -757,6 +863,7 @@ export default {
     color: var(--dp-text);
     padding: 4px 0 30px;
 }
+
 .delivery-planning.is-dark {
     --dp-bg: #111827;
     --dp-surface: #1b2535;
@@ -768,58 +875,1300 @@ export default {
     --dp-blue-dark: #5278e8;
     --dp-shadow: 0 12px 34px rgba(0, 0, 0, .22);
 }
-.dp-header { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:22px 24px; margin-bottom:18px; border:1px solid var(--dp-border); border-radius:20px; background:var(--dp-surface); box-shadow:var(--dp-shadow); }
-.dp-heading { display:flex; align-items:center; gap:15px; min-width:0; }
-.dp-heading__icon { display:grid; place-items:center; flex:0 0 54px; width:54px; height:54px; border-radius:16px; color:#fff; background:linear-gradient(145deg,#3470ed,#173b91); font-size:22px; }
-.dp-eyebrow { display:block; margin-bottom:4px; color:var(--dp-blue); font-size:10px; font-weight:850; letter-spacing:.11em; text-transform:uppercase; }
-.dp-heading h1 { margin:0; color:var(--dp-text); font-size:24px; font-weight:850; letter-spacing:-.035em; }
-.dp-heading p { margin:5px 0 0; color:var(--dp-muted); font-size:12px; }
-.dp-header__actions { display:flex; align-items:center; gap:9px; }
-.dp-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 15px; border:1px solid transparent; border-radius:11px; font-size:12px; font-weight:750; transition:.18s ease; }
-.dp-btn--primary { color:#fff; background:var(--dp-blue); border-color:var(--dp-blue); }
-.dp-btn--primary:hover { color:#fff; background:var(--dp-blue-dark); border-color:var(--dp-blue-dark); transform:translateY(-1px); }
-.dp-btn--light { color:var(--dp-text); background:var(--dp-surface); border-color:var(--dp-border); }
-.dp-btn--light:hover { border-color:var(--dp-blue); color:var(--dp-blue); }
-.dp-btn--small { min-height:34px; padding:0 11px; font-size:11px; }
-.dp-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:18px; }
-.dp-stat { display:flex; align-items:center; gap:12px; min-height:76px; padding:14px 16px; border:1px solid var(--dp-border); border-radius:15px; background:var(--dp-surface); }
-.dp-stat__icon { display:grid; place-items:center; flex:0 0 39px; width:39px; height:39px; border-radius:12px; font-size:15px; }
-.dp-stat__icon--blue { color:#2457d6; background:#eaf0ff; }.dp-stat__icon--violet { color:#7651c8; background:#f0eaff; }.dp-stat__icon--green { color:#18875c; background:#e6f7ef; }.dp-stat__icon--orange { color:#b96b16; background:#fff2df; }
-.dp-stat strong,.dp-stat small { display:block; }.dp-stat strong { color:var(--dp-text); font-size:20px; font-weight:850; line-height:1.1; }.dp-stat small { margin-top:4px; color:var(--dp-muted); font-size:10px; }
-.dp-toolbar { display:flex; justify-content:space-between; align-items:center; gap:14px; margin-bottom:13px; }
-.dp-tabs { display:flex; gap:4px; padding:4px; border:1px solid var(--dp-border); border-radius:13px; background:var(--dp-surface); }
-.dp-tabs button { display:flex; align-items:center; gap:8px; min-height:38px; padding:0 14px; border:0; border-radius:9px; color:var(--dp-muted); background:transparent; font-size:11px; font-weight:750; }
-.dp-tabs button.active { color:#fff; background:var(--dp-blue); box-shadow:0 4px 10px rgba(36,87,214,.18); }
-.dp-mode-switch { display:flex; align-items:center; gap:4px; padding:4px; border:1px solid var(--dp-border); border-radius:13px; background:var(--dp-surface); }
-.dp-mode-switch button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:0 13px; border:0; border-radius:9px; color:var(--dp-muted); background:transparent; font-size:11px; font-weight:750; white-space:nowrap; transition:.18s ease; }
-.dp-mode-switch button.active { color:#fff; background:var(--dp-blue); box-shadow:0 4px 10px rgba(36,87,214,.18); }
-.dp-mode-switch button:not(.active):hover { color:var(--dp-text); background:var(--dp-surface-soft); }
-.dp-month-nav { display:flex; align-items:center; gap:13px; padding:5px; border:1px solid var(--dp-border); border-radius:12px; background:var(--dp-surface); }
-.dp-month-nav strong { min-width:145px; color:var(--dp-text); text-align:center; font-size:12px; font-weight:800; }.dp-month-nav button { display:grid; place-items:center; width:30px; height:30px; border:0; border-radius:8px; color:var(--dp-muted); background:var(--dp-surface-soft); }
-.dp-loading { display:flex; justify-content:center; align-items:center; gap:10px; min-height:220px; color:var(--dp-muted); font-size:13px; }.dp-spinner { width:20px; height:20px; border:2px solid var(--dp-border); border-top-color:var(--dp-blue); border-radius:50%; animation:dp-spin .8s linear infinite; }@keyframes dp-spin { to { transform:rotate(360deg); } }
-.dp-calendar { overflow:hidden; border:1px solid var(--dp-border); border-radius:17px; background:var(--dp-surface); box-shadow:var(--dp-shadow); }
-.dp-weekdays,.dp-calendar__grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }.dp-weekdays { background:var(--dp-surface-soft); border-bottom:1px solid var(--dp-border); }.dp-weekdays span { padding:12px 8px; color:var(--dp-muted); text-align:center; font-size:10px; font-weight:850; text-transform:uppercase; }
-.dp-day { display:flex; flex-direction:column; align-items:stretch; min-width:0; min-height:122px; padding:9px; border:0; border-right:1px solid var(--dp-border); border-bottom:1px solid var(--dp-border); color:var(--dp-text); background:var(--dp-surface); text-align:left; transition:background .15s ease; }.dp-day:nth-child(7n) { border-right:0; }.dp-day:hover { background:var(--dp-surface-soft); }.dp-day.is-outside { background:var(--dp-bg); color:var(--dp-muted); opacity:.58; }.dp-day.is-today .dp-day__top b { display:grid; place-items:center; width:26px; height:26px; border-radius:9px; color:#fff; background:var(--dp-blue); }.dp-day__top { display:flex; justify-content:space-between; align-items:center; gap:5px; margin-bottom:8px; }.dp-day__top b { font-size:12px; }.dp-day__count { color:var(--dp-muted); font-size:9px; white-space:nowrap; }
-.dp-day__sales { display:grid; gap:4px; }.dp-delivery-chip { overflow:hidden; display:block; padding:4px 6px; border-radius:6px; color:#2457a9; background:#edf3ff; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }.dp-delivery-chip i { margin-right:4px; }.dp-more { color:var(--dp-muted); font-size:9px; }.dp-day__notes { display:flex; align-items:center; gap:4px; margin-top:auto; padding-top:7px; }.dp-note-dot { width:7px; height:7px; border-radius:50%; background:#8794a8; }.dp-note-dot.priority-important { background:#e39a32; }.dp-note-dot.priority-urgent { background:#df4558; }.dp-note-dot.completed { opacity:.35; }.dp-day__notes small { color:var(--dp-muted); font-size:9px; }.dp-day__empty { margin:auto; color:var(--dp-border); text-align:center; font-size:15px; }
-.dp-legend { display:flex; flex-wrap:wrap; gap:17px; padding:12px 15px; border-top:1px solid var(--dp-border); color:var(--dp-muted); font-size:10px; }.dp-legend span { display:flex; align-items:center; gap:6px; }.dp-legend__dot { width:8px; height:8px; border-radius:50%; }.dp-legend__dot--delivery { background:#5686e8; }.dp-legend__dot--normal { background:#8794a8; }.dp-legend__dot--important { background:#e39a32; }.dp-legend__dot--urgent { background:#df4558; }
-.dp-groups { display:grid; gap:12px; }.dp-group,.dp-agent-group { overflow:hidden; border:1px solid var(--dp-border); border-radius:15px; background:var(--dp-surface); box-shadow:0 5px 18px rgba(24,42,75,.035); }.dp-group__heading { display:flex; align-items:center; gap:15px; width:100%; padding:13px 17px; border:0; border-bottom:1px solid var(--dp-border); color:var(--dp-text); background:var(--dp-surface-soft); text-align:left; }.dp-group__date { display:flex; align-items:center; gap:9px; min-width:160px; }.dp-group__date b { font-size:13px; }.dp-group__date span,.dp-group__meta { color:var(--dp-muted); font-size:11px; }.dp-group__heading > i { margin-left:auto; color:var(--dp-muted); font-size:11px; }.dp-group__sales,.dp-agent-group__sales { padding:4px 16px; }.dp-sale-row { display:flex; align-items:center; gap:12px; min-height:56px; border-bottom:1px solid var(--dp-border); }.dp-sale-row:last-child { border-bottom:0; }.dp-sale-row > div { display:grid; flex:1; min-width:0; gap:3px; }.dp-sale-row strong { overflow:hidden; color:var(--dp-text); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }.dp-sale-row small { color:var(--dp-muted); font-size:10px; }.dp-status { padding:5px 8px; border-radius:7px; color:#53637a; background:var(--dp-surface-soft); font-size:9px; font-weight:800; white-space:nowrap; }.status-delivered { color:#2457a9; background:#edf3ff; }.status-assigned { color:#7651c8; background:#f0eaff; }.status-pending,.status-planned { color:#a66a13; background:#fff4df; }.dp-icon-btn { display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--dp-border); border-radius:8px; color:var(--dp-muted); background:var(--dp-surface); }.dp-icon-btn:hover { color:var(--dp-blue); border-color:var(--dp-blue); }
-.dp-agent-group > header { display:flex; align-items:center; gap:11px; padding:15px 17px; border-bottom:1px solid var(--dp-border); }.dp-agent-avatar { display:grid; place-items:center; width:36px; height:36px; border-radius:11px; color:var(--dp-blue); background:var(--dp-surface-soft); }.dp-agent-group > header div { display:grid; gap:3px; }.dp-agent-group > header strong { color:var(--dp-text); font-size:13px; }.dp-agent-group > header small { color:var(--dp-muted); font-size:10px; }.dp-note-row { display:flex; align-items:center; gap:8px; min-height:37px; border-top:1px dashed var(--dp-border); color:var(--dp-muted); font-size:11px; }.dp-note-row.priority-urgent { color:#d84658; }.dp-note-row.priority-important { color:#bd7a21; }.dp-note-row small { margin-left:auto; font-size:9px; }.dp-note-row .is-completed { text-decoration:line-through; opacity:.55; }
-.dp-empty-state { display:grid; justify-items:center; gap:8px; padding:55px 20px; border:1px dashed var(--dp-border); border-radius:15px; color:var(--dp-muted); background:var(--dp-surface); text-align:center; }.dp-empty-state > i { margin-bottom:5px; font-size:27px; opacity:.6; }.dp-empty-state strong { color:var(--dp-text); font-size:14px; }.dp-empty-state span { font-size:11px; }
-.dp-overlay { position:fixed; z-index:1060; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(12,20,35,.58); backdrop-filter:blur(4px); }.dp-overlay--top { z-index:1080; }.dp-modal { display:flex; flex-direction:column; width:min(100%,560px); max-height:min(92vh,900px); overflow:hidden; border:1px solid var(--dp-border); border-radius:18px; background:var(--dp-surface); box-shadow:0 24px 80px rgba(0,0,0,.25); }.dp-modal--wide { width:min(100%,920px); }.dp-modal--sale { width:min(100%,900px); }.dp-modal--sale-card { width:min(100%,760px); }.dp-modal__header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:17px 21px; border-bottom:1px solid var(--dp-border); background:var(--dp-surface); }.dp-modal__header h2 { margin:0; color:var(--dp-text); font-size:18px; font-weight:850; }.dp-close { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border:1px solid var(--dp-border); border-radius:9px; color:var(--dp-muted); background:var(--dp-surface-soft); }.dp-modal__body { overflow:auto; padding:19px 21px; }.dp-section-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }.dp-section-title > div { display:flex; align-items:center; gap:9px; color:var(--dp-blue); }.dp-section-title strong { color:var(--dp-text); font-size:13px; }.dp-section-title small { display:grid; place-items:center; min-width:21px; height:21px; padding:0 5px; border-radius:7px; color:var(--dp-muted); background:var(--dp-surface-soft); font-size:10px; }.dp-section-title--notes { margin-top:22px; }.dp-sale-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }.dp-sale-card-wrap { min-width:0; border-radius:12px; }.dp-sale-card-wrap :deep(.sale-card) { height:100%; }
-.dp-sale-card-wrap.is-target-sale { outline:3px solid var(--dp-blue); outline-offset:3px; box-shadow:0 0 0 6px rgba(36,87,214,.12); animation:dp-target-pulse 1.8s ease-in-out 2; }
-@keyframes dp-target-pulse { 0%,100% { box-shadow:0 0 0 3px rgba(36,87,214,.08); } 50% { box-shadow:0 0 0 8px rgba(36,87,214,.2); } }
-.delivery-planning.is-dark .dp-sale-card-wrap.is-target-sale { box-shadow:0 0 0 6px rgba(109,145,255,.18); }.dp-inline-empty { padding:15px; border:1px dashed var(--dp-border); border-radius:10px; color:var(--dp-muted); font-size:11px; text-align:center; }
-.dp-note-list { display:grid; gap:8px; }.dp-note-item { display:flex; align-items:flex-start; gap:11px; padding:12px; border:1px solid var(--dp-border); border-left:3px solid #8794a8; border-radius:11px; background:var(--dp-surface); }.dp-note-item.priority-important { border-left-color:#e39a32; }.dp-note-item.priority-urgent { border-left-color:#df4558; }.dp-note-item.is-completed { opacity:.65; }.dp-note-check { flex:0 0 25px; width:25px; height:25px; padding:0; border:0; color:var(--dp-muted); background:transparent; font-size:17px; }.dp-note-item.is-completed .dp-note-check { color:#1b9b69; }.dp-note-item__content { flex:1; min-width:0; }.dp-note-item__title { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }.dp-note-item__title strong { color:var(--dp-text); font-size:12px; }.dp-note-item p { margin:6px 0 0; color:var(--dp-muted); font-size:11px; white-space:pre-wrap; }.dp-note-item small { display:block; margin-top:6px; color:var(--dp-muted); font-size:9px; }.dp-priority { padding:3px 6px; border-radius:5px; color:#69778d; background:var(--dp-surface-soft); font-size:8px; font-weight:800; }.dp-priority.priority-important { color:#a66a13; background:#fff4df; }.dp-priority.priority-urgent { color:#c9364a; background:#ffedf0; }.dp-note-item.is-completed .dp-note-item__title strong { text-decoration:line-through; }.dp-note-item__actions { display:flex; gap:3px; }.dp-note-item__actions button { display:grid; place-items:center; width:28px; height:28px; border:0; border-radius:7px; color:var(--dp-muted); background:transparent; }.dp-note-item__actions button:hover { color:var(--dp-blue); background:var(--dp-surface-soft); }
-.dp-field { display:grid; gap:6px; margin-bottom:13px; }.dp-field > span { color:var(--dp-text); font-size:11px; font-weight:800; }.dp-field > span small { color:var(--dp-muted); font-weight:500; }.dp-field .form-control,.dp-field .form-select { min-height:43px; border-color:var(--dp-border); border-radius:9px; color:var(--dp-text); background-color:var(--dp-surface); font-size:12px; box-shadow:none; }.dp-field textarea.form-control { min-height:88px; }.dp-form-hint { display:flex; align-items:center; gap:8px; margin:4px 0 15px; padding:10px; border-radius:9px; color:var(--dp-muted); background:var(--dp-surface-soft); font-size:10px; }.dp-form-hint i { color:var(--dp-blue); }.dp-modal__footer { display:flex; justify-content:flex-end; gap:8px; padding-top:14px; border-top:1px solid var(--dp-border); }.dp-modal--sale .dp-modal__body { padding:16px; }
-.dp-loading--inline { min-height:38px; justify-content:flex-start; padding:0 12px; margin:0 0 10px; border:1px solid var(--dp-border); border-radius:10px; background:var(--dp-surface); font-size:11px; }
-.dp-inline-loading { display:flex; align-items:center; gap:9px; padding:13px; color:var(--dp-muted); font-size:11px; }
-.dp-load-more { display:flex; justify-content:center; padding:12px 0 4px; }
-.dp-agent-group__toggle { display:block; width:100%; padding:0; border:0; background:transparent; text-align:left; }
-.dp-agent-group__toggle header { display:flex; align-items:center; gap:11px; padding:15px 17px; border-bottom:1px solid var(--dp-border); }
-.dp-agent-group__toggle header > div { display:grid; gap:3px; flex:1; }
-.dp-agent-group__toggle header strong { color:var(--dp-text); font-size:13px; }
-.dp-agent-group__toggle header small { color:var(--dp-muted); font-size:10px; }
-.dp-agent-group__toggle header > i { color:var(--dp-muted); font-size:11px; }
-@media (max-width:900px) { .dp-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }.dp-sale-cards { grid-template-columns:1fr; }.dp-day { min-height:100px; padding:7px; }.dp-delivery-chip { font-size:8px; } }
-@media (max-width:640px) { .dp-header { align-items:flex-start; flex-direction:column; padding:17px; }.dp-header__actions { width:100%; }.dp-header__actions .dp-btn { flex:1; }.dp-heading h1 { font-size:21px; }.dp-summary { gap:8px; }.dp-stat { min-height:67px; padding:10px; gap:8px; }.dp-stat__icon { flex-basis:32px; width:32px; height:32px; }.dp-stat strong { font-size:17px; }.dp-stat small { font-size:9px; }.dp-toolbar { align-items:stretch; flex-direction:column; }.dp-mode-switch { justify-content:center; }.dp-mode-switch button { flex:1; }.dp-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }.dp-tabs button { justify-content:center; flex-direction:column; gap:4px; min-height:51px; padding:5px 2px; font-size:9px; }.dp-month-nav { justify-content:center; }.dp-day { min-height:78px; padding:5px 4px; }.dp-day__top { justify-content:center; margin-bottom:4px; }.dp-day__count,.dp-day__empty { display:none; }.dp-delivery-chip { padding:3px; font-size:0; text-align:center; }.dp-delivery-chip i { margin:0; font-size:9px; }.dp-more { text-align:center; font-size:8px; }.dp-day__notes { justify-content:center; gap:3px; padding-top:4px; }.dp-day__notes small { display:none; }.dp-weekdays span { padding:9px 2px; font-size:8px; }.dp-legend { gap:9px; font-size:9px; }.dp-group__heading { gap:8px; padding:12px; }.dp-group__date { min-width:0; flex-wrap:wrap; gap:5px; }.dp-group__meta { margin-left:auto; font-size:9px; }.dp-sale-row { gap:6px; }.dp-sale-row strong { font-size:10px; }.dp-status { padding:4px 5px; font-size:8px; }.dp-overlay { align-items:flex-end; padding:0; }.dp-modal { width:100%; max-height:94vh; border-radius:18px 18px 0 0; }.dp-modal__header { padding:15px 17px; }.dp-modal__body { padding:15px 17px; }.dp-modal__header h2 { font-size:16px; } }
+
+.dp-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+    border: 1px solid var(--dp-border);
+    border-radius: 20px;
+    background: var(--dp-surface);
+    box-shadow: var(--dp-shadow);
+}
+
+.dp-heading {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    min-width: 0;
+}
+
+.dp-heading__icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 54px;
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+    color: #fff;
+    background: linear-gradient(145deg, #3470ed, #173b91);
+    font-size: 22px;
+}
+
+.dp-eyebrow {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--dp-blue);
+    font-size: 10px;
+    font-weight: 850;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+}
+
+.dp-heading h1 {
+    margin: 0;
+    color: var(--dp-text);
+    font-size: 24px;
+    font-weight: 850;
+    letter-spacing: -.035em;
+}
+
+.dp-heading p {
+    margin: 5px 0 0;
+    color: var(--dp-muted);
+    font-size: 12px;
+}
+
+.dp-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.dp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 15px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 750;
+    transition: .18s ease;
+}
+
+.dp-btn--primary {
+    color: #fff;
+    background: var(--dp-blue);
+    border-color: var(--dp-blue);
+}
+
+.dp-btn--primary:hover {
+    color: #fff;
+    background: var(--dp-blue-dark);
+    border-color: var(--dp-blue-dark);
+    transform: translateY(-1px);
+}
+
+.dp-btn--light {
+    color: var(--dp-text);
+    background: var(--dp-surface);
+    border-color: var(--dp-border);
+}
+
+.dp-btn--light:hover {
+    border-color: var(--dp-blue);
+    color: var(--dp-blue);
+}
+
+.dp-btn--small {
+    min-height: 34px;
+    padding: 0 11px;
+    font-size: 11px;
+}
+
+.dp-summary {
+    display: grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.dp-stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 76px;
+    padding: 14px 16px;
+    border: 1px solid var(--dp-border);
+    border-radius: 15px;
+    background: var(--dp-surface);
+}
+
+.dp-stat__icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 39px;
+    width: 39px;
+    height: 39px;
+    border-radius: 12px;
+    font-size: 15px;
+}
+
+.dp-stat__icon--blue {
+    color: #2457d6;
+    background: #eaf0ff;
+}
+
+.dp-stat__icon--violet {
+    color: #7651c8;
+    background: #f0eaff;
+}
+
+.dp-stat__icon--green {
+    color: #18875c;
+    background: #e6f7ef;
+}
+
+.dp-stat__icon--orange {
+    color: #b96b16;
+    background: #fff2df;
+}
+
+.dp-stat strong, .dp-stat small {
+    display: block;
+}
+
+.dp-stat strong {
+    color: var(--dp-text);
+    font-size: 20px;
+    font-weight: 850;
+    line-height: 1.1;
+}
+
+.dp-stat small {
+    margin-top: 4px;
+    color: var(--dp-muted);
+    font-size: 10px;
+}
+
+.dp-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 13px;
+}
+
+.dp-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--dp-border);
+    border-radius: 13px;
+    background: var(--dp-surface);
+}
+
+.dp-tabs button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 9px;
+    color: var(--dp-muted);
+    background: transparent;
+    font-size: 11px;
+    font-weight: 750;
+}
+
+.dp-tabs button.active {
+    color: #fff;
+    background: var(--dp-blue);
+    box-shadow: 0 4px 10px rgba(36, 87, 214, .18);
+}
+
+.dp-mode-switch {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--dp-border);
+    border-radius: 13px;
+    background: var(--dp-surface);
+}
+
+.dp-mode-switch button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 38px;
+    padding: 0 13px;
+    border: 0;
+    border-radius: 9px;
+    color: var(--dp-muted);
+    background: transparent;
+    font-size: 11px;
+    font-weight: 750;
+    white-space: nowrap;
+    transition: .18s ease;
+}
+
+.dp-mode-switch button.active {
+    color: #fff;
+    background: var(--dp-blue);
+    box-shadow: 0 4px 10px rgba(36, 87, 214, .18);
+}
+
+.dp-mode-switch button:not(.active):hover {
+    color: var(--dp-text);
+    background: var(--dp-surface-soft);
+}
+
+.dp-month-nav {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 5px;
+    border: 1px solid var(--dp-border);
+    border-radius: 12px;
+    background: var(--dp-surface);
+}
+
+.dp-month-nav strong {
+    min-width: 145px;
+    color: var(--dp-text);
+    text-align: center;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.dp-month-nav button {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 8px;
+    color: var(--dp-muted);
+    background: var(--dp-surface-soft);
+}
+
+.dp-loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    min-height: 220px;
+    color: var(--dp-muted);
+    font-size: 13px;
+}
+
+.dp-spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--dp-border);
+    border-top-color: var(--dp-blue);
+    border-radius: 50%;
+    animation: dp-spin .8s linear infinite;
+}
+
+@keyframes dp-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.dp-calendar {
+    overflow: hidden;
+    border: 1px solid var(--dp-border);
+    border-radius: 17px;
+    background: var(--dp-surface);
+    box-shadow: var(--dp-shadow);
+}
+
+.dp-weekdays, .dp-calendar__grid {
+    display: grid;
+    grid-template-columns:repeat(7, minmax(0, 1fr));
+}
+
+.dp-weekdays {
+    background: var(--dp-surface-soft);
+    border-bottom: 1px solid var(--dp-border);
+}
+
+.dp-weekdays span {
+    padding: 12px 8px;
+    color: var(--dp-muted);
+    text-align: center;
+    font-size: 10px;
+    font-weight: 850;
+    text-transform: uppercase;
+}
+
+.dp-day {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    min-height: 122px;
+    padding: 9px;
+    border: 0;
+    border-right: 1px solid var(--dp-border);
+    border-bottom: 1px solid var(--dp-border);
+    color: var(--dp-text);
+    background: var(--dp-surface);
+    text-align: left;
+    transition: background .15s ease;
+}
+
+.dp-day:nth-child(7n) {
+    border-right: 0;
+}
+
+.dp-day:hover {
+    background: var(--dp-surface-soft);
+}
+
+.dp-day.is-outside {
+    background: var(--dp-bg);
+    color: var(--dp-muted);
+    opacity: .58;
+}
+
+.dp-day.is-today .dp-day__top b {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 9px;
+    color: #fff;
+    background: var(--dp-blue);
+}
+
+.dp-day__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 8px;
+}
+
+.dp-day__top b {
+    font-size: 12px;
+}
+
+.dp-day__count {
+    color: var(--dp-muted);
+    font-size: 9px;
+    white-space: nowrap;
+}
+
+.dp-day__sales {
+    display: grid;
+    gap: 4px;
+}
+
+.dp-delivery-chip {
+    overflow: hidden;
+    display: block;
+    padding: 4px 6px;
+    border-radius: 6px;
+    color: #2457a9;
+    background: #edf3ff;
+    font-size: 9px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dp-delivery-chip i {
+    margin-right: 4px;
+}
+
+.dp-more {
+    color: var(--dp-muted);
+    font-size: 9px;
+}
+
+.dp-day__notes {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: auto;
+    padding-top: 7px;
+}
+
+.dp-note-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #8794a8;
+}
+
+.dp-note-dot.priority-important {
+    background: #e39a32;
+}
+
+.dp-note-dot.priority-urgent {
+    background: #df4558;
+}
+
+.dp-note-dot.completed {
+    opacity: .35;
+}
+
+.dp-day__notes small {
+    color: var(--dp-muted);
+    font-size: 9px;
+}
+
+.dp-day__empty {
+    margin: auto;
+    color: var(--dp-border);
+    text-align: center;
+    font-size: 15px;
+}
+
+.dp-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 17px;
+    padding: 12px 15px;
+    border-top: 1px solid var(--dp-border);
+    color: var(--dp-muted);
+    font-size: 10px;
+}
+
+.dp-legend span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dp-legend__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.dp-legend__dot--delivery {
+    background: #5686e8;
+}
+
+.dp-legend__dot--normal {
+    background: #8794a8;
+}
+
+.dp-legend__dot--important {
+    background: #e39a32;
+}
+
+.dp-legend__dot--urgent {
+    background: #df4558;
+}
+
+.dp-groups {
+    display: grid;
+    gap: 12px;
+}
+
+.dp-group, .dp-agent-group {
+    overflow: hidden;
+    border: 1px solid var(--dp-border);
+    border-radius: 15px;
+    background: var(--dp-surface);
+    box-shadow: 0 5px 18px rgba(24, 42, 75, .035);
+}
+
+.dp-group__heading {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    width: 100%;
+    padding: 13px 17px;
+    border: 0;
+    border-bottom: 1px solid var(--dp-border);
+    color: var(--dp-text);
+    background: var(--dp-surface-soft);
+    text-align: left;
+}
+
+.dp-group__date {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 160px;
+}
+
+.dp-group__date b {
+    font-size: 13px;
+}
+
+.dp-group__date span, .dp-group__meta {
+    color: var(--dp-muted);
+    font-size: 11px;
+}
+
+.dp-group__heading > i {
+    margin-left: auto;
+    color: var(--dp-muted);
+    font-size: 11px;
+}
+
+.dp-group__sales, .dp-agent-group__sales {
+    padding: 4px 16px;
+}
+
+.dp-sale-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    border-bottom: 1px solid var(--dp-border);
+}
+
+.dp-sale-row:last-child {
+    border-bottom: 0;
+}
+
+.dp-sale-row > div {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 3px;
+}
+
+.dp-sale-row strong {
+    overflow: hidden;
+    color: var(--dp-text);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dp-sale-row small {
+    color: var(--dp-muted);
+    font-size: 10px;
+}
+
+.dp-status {
+    padding: 5px 8px;
+    border-radius: 7px;
+    color: #53637a;
+    background: var(--dp-surface-soft);
+    font-size: 9px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.status-delivered {
+    color: #2457a9;
+    background: #edf3ff;
+}
+
+.status-assigned {
+    color: #7651c8;
+    background: #f0eaff;
+}
+
+.status-planned {
+    color: #ffffff;
+    background: #CDDC39;
+}
+
+.status-pending, .status-planned {
+    color: #a66a13;
+    background: #fff4df;
+}
+
+.dp-icon-btn {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--dp-border);
+    border-radius: 8px;
+    color: var(--dp-muted);
+    background: var(--dp-surface);
+}
+
+.dp-icon-btn:hover {
+    color: var(--dp-blue);
+    border-color: var(--dp-blue);
+}
+
+.dp-agent-group > header {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 15px 17px;
+    border-bottom: 1px solid var(--dp-border);
+}
+
+.dp-agent-avatar {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    color: var(--dp-blue);
+    background: var(--dp-surface-soft);
+}
+
+.dp-agent-group > header div {
+    display: grid;
+    gap: 3px;
+}
+
+.dp-agent-group > header strong {
+    color: var(--dp-text);
+    font-size: 13px;
+}
+
+.dp-agent-group > header small {
+    color: var(--dp-muted);
+    font-size: 10px;
+}
+
+.dp-note-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 37px;
+    border-top: 1px dashed var(--dp-border);
+    color: var(--dp-muted);
+    font-size: 11px;
+}
+
+.dp-note-row.priority-urgent {
+    color: #d84658;
+}
+
+.dp-note-row.priority-important {
+    color: #bd7a21;
+}
+
+.dp-note-row small {
+    margin-left: auto;
+    font-size: 9px;
+}
+
+.dp-note-row .is-completed {
+    text-decoration: line-through;
+    opacity: .55;
+}
+
+.dp-empty-state {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 55px 20px;
+    border: 1px dashed var(--dp-border);
+    border-radius: 15px;
+    color: var(--dp-muted);
+    background: var(--dp-surface);
+    text-align: center;
+}
+
+.dp-empty-state > i {
+    margin-bottom: 5px;
+    font-size: 27px;
+    opacity: .6;
+}
+
+.dp-empty-state strong {
+    color: var(--dp-text);
+    font-size: 14px;
+}
+
+.dp-empty-state span {
+    font-size: 11px;
+}
+
+.dp-overlay {
+    position: fixed;
+    z-index: 1060;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(12, 20, 35, .58);
+    backdrop-filter: blur(4px);
+}
+
+.dp-overlay--top {
+    z-index: 1080;
+}
+
+.dp-modal {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 560px);
+    max-height: min(92vh, 900px);
+    overflow: hidden;
+    border: 1px solid var(--dp-border);
+    border-radius: 18px;
+    background: var(--dp-surface);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, .25);
+}
+
+.dp-modal--wide {
+    width: min(100%, 920px);
+}
+
+.dp-modal--sale {
+    width: min(100%, 900px);
+}
+
+.dp-modal--sale-card {
+    width: min(100%, 760px);
+}
+
+.dp-modal__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 17px 21px;
+    border-bottom: 1px solid var(--dp-border);
+    background: var(--dp-surface);
+}
+
+.dp-modal__header h2 {
+    margin: 0;
+    color: var(--dp-text);
+    font-size: 18px;
+    font-weight: 850;
+}
+
+.dp-close {
+    display: grid;
+    place-items: center;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--dp-border);
+    border-radius: 9px;
+    color: var(--dp-muted);
+    background: var(--dp-surface-soft);
+}
+
+.dp-modal__body {
+    overflow: auto;
+    padding: 19px 21px;
+}
+
+.dp-section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.dp-section-title > div {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--dp-blue);
+}
+
+.dp-section-title strong {
+    color: var(--dp-text);
+    font-size: 13px;
+}
+
+.dp-section-title small {
+    display: grid;
+    place-items: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 5px;
+    border-radius: 7px;
+    color: var(--dp-muted);
+    background: var(--dp-surface-soft);
+    font-size: 10px;
+}
+
+.dp-section-title--notes {
+    margin-top: 22px;
+}
+
+.dp-sale-cards {
+    display: grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.dp-sale-card-wrap {
+    min-width: 0;
+    border-radius: 12px;
+}
+
+.dp-sale-card-wrap :deep(.sale-card) {
+    height: 100%;
+}
+
+.dp-sale-card-wrap.is-target-sale {
+    outline: 3px solid var(--dp-blue);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px rgba(36, 87, 214, .12);
+    animation: dp-target-pulse 1.8s ease-in-out 2;
+}
+
+@keyframes dp-target-pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 3px rgba(36, 87, 214, .08);
+    }
+    50% {
+        box-shadow: 0 0 0 8px rgba(36, 87, 214, .2);
+    }
+}
+
+.delivery-planning.is-dark .dp-sale-card-wrap.is-target-sale {
+    box-shadow: 0 0 0 6px rgba(109, 145, 255, .18);
+}
+
+.dp-inline-empty {
+    padding: 15px;
+    border: 1px dashed var(--dp-border);
+    border-radius: 10px;
+    color: var(--dp-muted);
+    font-size: 11px;
+    text-align: center;
+}
+
+.dp-note-list {
+    display: grid;
+    gap: 8px;
+}
+
+.dp-note-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 12px;
+    border: 1px solid var(--dp-border);
+    border-left: 3px solid #8794a8;
+    border-radius: 11px;
+    background: var(--dp-surface);
+}
+
+.dp-note-item.priority-important {
+    border-left-color: #e39a32;
+}
+
+.dp-note-item.priority-urgent {
+    border-left-color: #df4558;
+}
+
+.dp-note-item.is-completed {
+    opacity: .65;
+}
+
+.dp-note-check {
+    flex: 0 0 25px;
+    width: 25px;
+    height: 25px;
+    padding: 0;
+    border: 0;
+    color: var(--dp-muted);
+    background: transparent;
+    font-size: 17px;
+}
+
+.dp-note-item.is-completed .dp-note-check {
+    color: #1b9b69;
+}
+
+.dp-note-item__content {
+    flex: 1;
+    min-width: 0;
+}
+
+.dp-note-item__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.dp-note-item__title strong {
+    color: var(--dp-text);
+    font-size: 12px;
+}
+
+.dp-note-item p {
+    margin: 6px 0 0;
+    color: var(--dp-muted);
+    font-size: 11px;
+    white-space: pre-wrap;
+}
+
+.dp-note-item small {
+    display: block;
+    margin-top: 6px;
+    color: var(--dp-muted);
+    font-size: 9px;
+}
+
+.dp-priority {
+    padding: 3px 6px;
+    border-radius: 5px;
+    color: #69778d;
+    background: var(--dp-surface-soft);
+    font-size: 8px;
+    font-weight: 800;
+}
+
+.dp-priority.priority-important {
+    color: #a66a13;
+    background: #fff4df;
+}
+
+.dp-priority.priority-urgent {
+    color: #c9364a;
+    background: #ffedf0;
+}
+
+.dp-note-item.is-completed .dp-note-item__title strong {
+    text-decoration: line-through;
+}
+
+.dp-note-item__actions {
+    display: flex;
+    gap: 3px;
+}
+
+.dp-note-item__actions button {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 7px;
+    color: var(--dp-muted);
+    background: transparent;
+}
+
+.dp-note-item__actions button:hover {
+    color: var(--dp-blue);
+    background: var(--dp-surface-soft);
+}
+
+.dp-field {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 13px;
+}
+
+.dp-field > span {
+    color: var(--dp-text);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.dp-field > span small {
+    color: var(--dp-muted);
+    font-weight: 500;
+}
+
+.dp-field .form-control, .dp-field .form-select {
+    min-height: 43px;
+    border-color: var(--dp-border);
+    border-radius: 9px;
+    color: var(--dp-text);
+    background-color: var(--dp-surface);
+    font-size: 12px;
+    box-shadow: none;
+}
+
+.dp-field textarea.form-control {
+    min-height: 88px;
+}
+
+.dp-form-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 15px;
+    padding: 10px;
+    border-radius: 9px;
+    color: var(--dp-muted);
+    background: var(--dp-surface-soft);
+    font-size: 10px;
+}
+
+.dp-form-hint i {
+    color: var(--dp-blue);
+}
+
+.dp-modal__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid var(--dp-border);
+}
+
+.dp-modal--sale .dp-modal__body {
+    padding: 16px;
+}
+
+.dp-loading--inline {
+    min-height: 38px;
+    justify-content: flex-start;
+    padding: 0 12px;
+    margin: 0 0 10px;
+    border: 1px solid var(--dp-border);
+    border-radius: 10px;
+    background: var(--dp-surface);
+    font-size: 11px;
+}
+
+.dp-inline-loading {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 13px;
+    color: var(--dp-muted);
+    font-size: 11px;
+}
+
+.dp-load-more {
+    display: flex;
+    justify-content: center;
+    padding: 12px 0 4px;
+}
+
+.dp-agent-group__toggle {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+}
+
+.dp-agent-group__toggle header {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 15px 17px;
+    border-bottom: 1px solid var(--dp-border);
+}
+
+.dp-agent-group__toggle header > div {
+    display: grid;
+    gap: 3px;
+    flex: 1;
+}
+
+.dp-agent-group__toggle header strong {
+    color: var(--dp-text);
+    font-size: 13px;
+}
+
+.dp-agent-group__toggle header small {
+    color: var(--dp-muted);
+    font-size: 10px;
+}
+
+.dp-agent-group__toggle header > i {
+    color: var(--dp-muted);
+    font-size: 11px;
+}
+
+@media (max-width: 900px) {
+    .dp-summary {
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+
+    .dp-sale-cards {
+        grid-template-columns:1fr;
+    }
+
+    .dp-day {
+        min-height: 100px;
+        padding: 7px;
+    }
+
+    .dp-delivery-chip {
+        font-size: 8px;
+    }
+}
+
+@media (max-width: 640px) {
+    .dp-header {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 17px;
+    }
+
+    .dp-header__actions {
+        width: 100%;
+    }
+
+    .dp-header__actions .dp-btn {
+        flex: 1;
+    }
+
+    .dp-heading h1 {
+        font-size: 21px;
+    }
+
+    .dp-summary {
+        gap: 8px;
+    }
+
+    .dp-stat {
+        min-height: 67px;
+        padding: 10px;
+        gap: 8px;
+    }
+
+    .dp-stat__icon {
+        flex-basis: 32px;
+        width: 32px;
+        height: 32px;
+    }
+
+    .dp-stat strong {
+        font-size: 17px;
+    }
+
+    .dp-stat small {
+        font-size: 9px;
+    }
+
+    .dp-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .dp-mode-switch {
+        justify-content: center;
+    }
+
+    .dp-mode-switch button {
+        flex: 1;
+    }
+
+    .dp-tabs {
+        display: grid;
+        grid-template-columns:repeat(3, minmax(0, 1fr));
+    }
+
+    .dp-tabs button {
+        justify-content: center;
+        flex-direction: column;
+        gap: 4px;
+        min-height: 51px;
+        padding: 5px 2px;
+        font-size: 9px;
+    }
+
+    .dp-month-nav {
+        justify-content: center;
+    }
+
+    .dp-day {
+        min-height: 78px;
+        padding: 5px 4px;
+    }
+
+    .dp-day__top {
+        justify-content: center;
+        margin-bottom: 4px;
+    }
+
+    .dp-day__count, .dp-day__empty {
+        display: none;
+    }
+
+    .dp-delivery-chip {
+        padding: 3px;
+        font-size: 0;
+        text-align: center;
+    }
+
+    .dp-delivery-chip i {
+        margin: 0;
+        font-size: 9px;
+    }
+
+    .dp-more {
+        text-align: center;
+        font-size: 8px;
+    }
+
+    .dp-day__notes {
+        justify-content: center;
+        gap: 3px;
+        padding-top: 4px;
+    }
+
+    .dp-day__notes small {
+        display: none;
+    }
+
+    .dp-weekdays span {
+        padding: 9px 2px;
+        font-size: 8px;
+    }
+
+    .dp-legend {
+        gap: 9px;
+        font-size: 9px;
+    }
+
+    .dp-group__heading {
+        gap: 8px;
+        padding: 12px;
+    }
+
+    .dp-group__date {
+        min-width: 0;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    .dp-group__meta {
+        margin-left: auto;
+        font-size: 9px;
+    }
+
+    .dp-sale-row {
+        gap: 6px;
+    }
+
+    .dp-sale-row strong {
+        font-size: 10px;
+    }
+
+    .dp-status {
+        padding: 4px 5px;
+        font-size: 8px;
+    }
+
+    .dp-overlay {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .dp-modal {
+        width: 100%;
+        max-height: 94vh;
+        border-radius: 18px 18px 0 0;
+    }
+
+    .dp-modal__header {
+        padding: 15px 17px;
+    }
+
+    .dp-modal__body {
+        padding: 15px 17px;
+    }
+
+    .dp-modal__header h2 {
+        font-size: 16px;
+    }
+}
 </style>
