@@ -6303,6 +6303,129 @@ html[data-theme="dark"] .sale-card__actions .btn:hover {
         font-size: .83rem;
     }
 }
+
+/* Dark theme: pagination component */
+html[data-theme="dark"] .pagination-wrapper {
+    --pagination-bg: #111c2e;
+    --pagination-bg-hover: #1a2b43;
+    --pagination-border: rgba(148, 163, 184, .22);
+    --pagination-text: #dce7f5;
+    --pagination-muted: #91a3ba;
+    --pagination-accent: #347fe0;
+
+    color: var(--pagination-text);
+    background: linear-gradient(145deg, #142238, #101b2c);
+    border: 1px solid var(--pagination-border);
+    border-radius: 14px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .18);
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-info {
+    color: var(--pagination-muted);
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-info strong {
+    color: #f0f6ff;
+    font-weight: 700;
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-divider,
+html[data-theme="dark"] .pagination-wrapper .page-separator {
+    color: #71849d;
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-info > i {
+    color: #8ebcff;
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-controls {
+    color: var(--pagination-text);
+}
+
+html[data-theme="dark"] .pagination-wrapper .page-indicator {
+    color: var(--pagination-text);
+    background: #0c1727;
+    border: 1px solid var(--pagination-border);
+    border-radius: 10px;
+}
+
+html[data-theme="dark"] .pagination-wrapper .current-page {
+    color: #ffffff;
+    font-weight: 700;
+}
+
+html[data-theme="dark"] .pagination-wrapper .total-pages {
+    color: var(--pagination-muted);
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-button {
+    color: #dce9f8;
+    background: #192a40;
+    border: 1px solid #3a4d66;
+    border-radius: 10px;
+    transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-button:hover:not(:disabled) {
+    color: #ffffff;
+    background: #243b59;
+    border-color: #659fe8;
+    transform: translateY(-1px);
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-button:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-button:disabled {
+    color: #64758c;
+    background: #111c2b;
+    border-color: #29394e;
+    opacity: .7;
+    cursor: not-allowed;
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-button-primary {
+    color: #ffffff;
+    background: linear-gradient(135deg, #347fe0, #2867bd);
+    border-color: #4b91e8;
+    box-shadow: 0 4px 12px rgba(37, 99, 180, .2);
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-button-primary:hover:not(:disabled) {
+    color: #ffffff;
+    background: linear-gradient(135deg, #4894f2, #3479d2);
+    border-color: #78b2ff;
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-button-primary:disabled {
+    color: #8496ad;
+    background: #24364d;
+    border-color: #344a64;
+    box-shadow: none;
+}
+
+html[data-theme="dark"] .pagination-wrapper .pagination-button:focus-visible {
+    outline: 3px solid rgba(96, 165, 250, .55);
+    outline-offset: 3px;
+}
+
+@media (max-width: 575.98px) {
+    html[data-theme="dark"] .pagination-wrapper {
+        border-radius: 12px;
+    }
+
+    html[data-theme="dark"] .pagination-wrapper .pagination-button {
+        min-height: 40px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-theme="dark"] .pagination-wrapper .pagination-button {
+        transition: none;
+    }
+}
+
 html[data-theme=dark]  #app,
 html[data-theme=dark] .account-page,
 html[data-theme=dark] .admin-dashboard {
