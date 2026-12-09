@@ -105,6 +105,7 @@ class Sale extends Model
 
         $status = [
             "pending" => "Ожидание",
+            "planned" => "Планируемая",
             "assigned" => "Взят в работу",
             "delivered" => "Доставляется",
             "completed" => "Завершено",

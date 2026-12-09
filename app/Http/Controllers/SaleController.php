@@ -806,7 +806,7 @@ class SaleController extends Controller
                 }
                 if ($includeStatus) {
                     $conditions[] = function($sub) {
-                        $sub->where('status', '!=', 'delivered');
+                        $sub->whereNotIn('status', ['delivered','planned']);
                     };
                 }
                 if ($includeMissingPrice) {
@@ -999,7 +999,7 @@ class SaleController extends Controller
             ->with(['supplier.percentages'])
             ->where("payment_type", 1)
             ->whereNull("verified_at")
-            ->where('status', '!=', 'pending')
+            ->whereNotIn('status', ['pending','planned'])
             ->whereNotNull('total_price')
             ->where('total_price', '>', 0);
 
