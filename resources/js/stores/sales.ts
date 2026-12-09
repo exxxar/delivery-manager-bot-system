@@ -56,7 +56,7 @@ export const useSalesStore = defineStore('sales', {
     },
     actions: {
 
-        async fetchPlanning(dateFrom: string, dateTo: string) {
+        async fetchPlanning(dateFrom: string, dateTo: string, mode: 'planned' | 'actual' = 'planned') {
             this.planningLoading = true
 
             try {
@@ -67,7 +67,8 @@ export const useSalesStore = defineStore('sales', {
                     {
                         params: {
                             date_from: dateFrom,
-                            date_to: dateTo
+                            date_to: dateTo,
+                            mode
                         }
                     }
                 )

@@ -1,4 +1,5 @@
 <template>
+    <BackBtn />
     <section class="delivery-planning" :class="{ 'is-dark': isDark }">
         <header class="dp-header">
             <div class="dp-heading">
@@ -48,6 +49,27 @@
                 </button>
                 <button type="button" :class="{ active: activeView === 'agent' }" @click="activeView = 'agent'">
                     <i class="fa-solid fa-users"></i><span>По администраторам</span>
+                </button>
+            </div>
+
+            <div class="dp-mode-switch" role="group" aria-label="Тип доставок">
+                <button
+                    type="button"
+                    :class="{ active: planningMode === 'planned' }"
+                    :aria-pressed="planningMode === 'planned'"
+                    @click="setPlanningMode('planned')"
+                >
+                    <i class="fa-regular fa-calendar-check"></i>
+                    <span>Планируемые</span>
+                </button>
+                <button
+                    type="button"
+                    :class="{ active: planningMode === 'actual' }"
+                    :aria-pressed="planningMode === 'actual'"
+                    @click="setPlanningMode('actual')"
+                >
+                    <i class="fa-solid fa-truck-fast"></i>
+                    <span>Актуальные</span>
                 </button>
             </div>
 
@@ -105,7 +127,7 @@
                     </button>
                 </div>
                 <div class="dp-legend">
-                    <span><i class="dp-legend__dot dp-legend__dot--delivery"></i> Доставка</span>
+                    <span><i class="dp-legend__dot dp-legend__dot--delivery"></i> {{ planningMode === 'planned' ? 'Планируемая доставка' : 'Актуальная доставка' }}</span>
                     <span><i class="dp-legend__dot dp-legend__dot--normal"></i> Обычная заметка</span>
                     <span><i class="dp-legend__dot dp-legend__dot--important"></i> Важная</span>
                     <span><i class="dp-legend__dot dp-legend__dot--urgent"></i> Срочная</span>
@@ -131,7 +153,7 @@
                         </div>
                     </div>
                 </article>
-                <div v-if="!dateGroups.length" class="dp-empty-state"><i class="fa-regular fa-calendar-xmark"></i><strong>Доставок пока нет</strong><span>В этом месяце нет запланированных доставок.</span></div>
+                <div v-if="!dateGroups.length" class="dp-empty-state"><i class="fa-regular fa-calendar-xmark"></i><strong>Доставок пока нет</strong><span>{{ planningMode === 'planned' ? 'В этом месяце нет планируемых доставок.' : 'В этом месяце нет актуальных доставок.' }}</span></div>
             </div>
 
             <!-- ГРУППИРОВКА ПО АДМИНИСТРАТОРАМ -->
@@ -140,13 +162,13 @@
                     <header><span class="dp-agent-avatar"><i class="fa-solid fa-user"></i></span><div><strong>{{ agent.agent_name }}</strong><small>{{ agent.count }} доставок</small></div></header>
                     <div class="dp-agent-group__sales">
                         <div v-for="sale in agent.sales" :key="sale.id" class="dp-sale-row">
-                            <div><strong>{{ sale.title || `Сделка #${sale.id}` }}</strong><small>{{ formatDate(sale.planned_delivery_date) }} · #{{ sale.id }}</small></div>
+                            <div><strong>{{ sale.title || `Сделка #${sale.id}` }}</strong><small>{{ formatDate(saleDate(sale)) }} · #{{ sale.id }}</small></div>
                             <span class="dp-status" :class="`status-${sale.status}`">{{ saleStatuses[sale.status] || sale.status }}</span>
                             <button type="button" class="dp-icon-btn" title="Редактировать сделку" @click="editSale(sale)"><i class="fa-regular fa-pen-to-square"></i></button>
                         </div>
                     </div>
                 </article>
-                <div v-if="!agentGroups.length" class="dp-empty-state"><i class="fa-solid fa-users"></i><strong>Нет доставок по администраторам</strong><span>Добавьте плановые даты в сделки, чтобы они появились здесь.</span></div>
+                <div v-if="!agentGroups.length" class="dp-empty-state"><i class="fa-solid fa-users"></i><strong>Нет доставок по администраторам</strong><span>{{ planningMode === 'planned' ? 'Добавьте плановые даты в сделки, чтобы они появились здесь.' : 'В этом периоде нет завершённых доставок с фактической датой.' }}</span></div>
             </div>
         </template>
 
@@ -234,6 +256,7 @@
 </template>
 
 <script>
+import BackBtn from "@/Components/BackBtn.vue";
 import SaleCard from '../Components/Sales/Forms/SaleCard.vue'
 import SaleForm from '../Components/Sales/SaleForm.vue'
 import { useSalesStore } from '@/stores/sales'
@@ -248,7 +271,7 @@ const parseYmd = value => {
 
 export default {
     name: 'DeliveryPlanning',
-    components: { SaleCard, SaleForm },
+    components: { SaleCard, SaleForm, BackBtn },
     emits: ['open-sale-comments'],
     data() {
         const now = new Date()
@@ -257,6 +280,7 @@ export default {
             notesStore: usePersonalCalendarNotesStore(),
             currentMonth: new Date(now.getFullYear(), now.getMonth(), 1),
             activeView: 'calendar',
+            planningMode: 'planned', // planned | actual
             selectedDate: null,
             selectedSaleId: null,
             noteModalOpen: false,
@@ -323,7 +347,7 @@ export default {
         dateGroups() {
             const groups = new Map()
             for (const sale of this.salesStore.planningItems) {
-                const date = String(sale.planned_delivery_date || '').slice(0, 10)
+                const date = String(this.saleDate(sale) || '').slice(0, 10)
                 if (!date) continue
                 if (!groups.has(date)) groups.set(date, [])
                 groups.get(date).push(sale)
@@ -343,6 +367,10 @@ export default {
         currentMonth: {
             deep: false,
             handler() { this.loadData() }
+        },
+        planningMode() {
+            this.selectedDate = null
+            this.loadData()
         }
     },
     mounted() {
@@ -364,12 +392,23 @@ export default {
             const from = toYmd(this.rangeStart)
             const to = toYmd(this.rangeEnd)
             await Promise.all([
-                this.salesStore.fetchPlanning(from, to),
+                this.salesStore.fetchPlanning(from, to, this.planningMode),
                 this.notesStore.fetch(from, to),
             ])
         },
+        saleDate(sale) {
+            return this.planningMode === 'actual'
+                ? sale.actual_delivery_date
+                : sale.planned_delivery_date
+        },
         salesForDate(date) {
-            return this.salesStore.planningItems.filter(sale => String(sale.planned_delivery_date || '').slice(0, 10) === date)
+            return this.salesStore.planningItems.filter(
+                sale => String(this.saleDate(sale) || '').slice(0, 10) === date
+            )
+        },
+        setPlanningMode(mode) {
+            if (this.planningMode === mode) return
+            this.planningMode = mode
         },
         notesForDate(date) {
             return this.notesStore.items.filter(note => String(note.note_date).slice(0, 10) === date)
@@ -513,6 +552,10 @@ export default {
 .dp-tabs { display:flex; gap:4px; padding:4px; border:1px solid var(--dp-border); border-radius:13px; background:var(--dp-surface); }
 .dp-tabs button { display:flex; align-items:center; gap:8px; min-height:38px; padding:0 14px; border:0; border-radius:9px; color:var(--dp-muted); background:transparent; font-size:11px; font-weight:750; }
 .dp-tabs button.active { color:#fff; background:var(--dp-blue); box-shadow:0 4px 10px rgba(36,87,214,.18); }
+.dp-mode-switch { display:flex; align-items:center; gap:4px; padding:4px; border:1px solid var(--dp-border); border-radius:13px; background:var(--dp-surface); }
+.dp-mode-switch button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:0 13px; border:0; border-radius:9px; color:var(--dp-muted); background:transparent; font-size:11px; font-weight:750; white-space:nowrap; transition:.18s ease; }
+.dp-mode-switch button.active { color:#fff; background:var(--dp-blue); box-shadow:0 4px 10px rgba(36,87,214,.18); }
+.dp-mode-switch button:not(.active):hover { color:var(--dp-text); background:var(--dp-surface-soft); }
 .dp-month-nav { display:flex; align-items:center; gap:13px; padding:5px; border:1px solid var(--dp-border); border-radius:12px; background:var(--dp-surface); }
 .dp-month-nav strong { min-width:145px; color:var(--dp-text); text-align:center; font-size:12px; font-weight:800; }.dp-month-nav button { display:grid; place-items:center; width:30px; height:30px; border:0; border-radius:8px; color:var(--dp-muted); background:var(--dp-surface-soft); }
 .dp-loading { display:flex; justify-content:center; align-items:center; gap:10px; min-height:220px; color:var(--dp-muted); font-size:13px; }.dp-spinner { width:20px; height:20px; border:2px solid var(--dp-border); border-top-color:var(--dp-blue); border-radius:50%; animation:dp-spin .8s linear infinite; }@keyframes dp-spin { to { transform:rotate(360deg); } }
@@ -528,5 +571,5 @@ export default {
 .dp-note-list { display:grid; gap:8px; }.dp-note-item { display:flex; align-items:flex-start; gap:11px; padding:12px; border:1px solid var(--dp-border); border-left:3px solid #8794a8; border-radius:11px; background:var(--dp-surface); }.dp-note-item.priority-important { border-left-color:#e39a32; }.dp-note-item.priority-urgent { border-left-color:#df4558; }.dp-note-item.is-completed { opacity:.65; }.dp-note-check { flex:0 0 25px; width:25px; height:25px; padding:0; border:0; color:var(--dp-muted); background:transparent; font-size:17px; }.dp-note-item.is-completed .dp-note-check { color:#1b9b69; }.dp-note-item__content { flex:1; min-width:0; }.dp-note-item__title { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }.dp-note-item__title strong { color:var(--dp-text); font-size:12px; }.dp-note-item p { margin:6px 0 0; color:var(--dp-muted); font-size:11px; white-space:pre-wrap; }.dp-note-item small { display:block; margin-top:6px; color:var(--dp-muted); font-size:9px; }.dp-priority { padding:3px 6px; border-radius:5px; color:#69778d; background:var(--dp-surface-soft); font-size:8px; font-weight:800; }.dp-priority.priority-important { color:#a66a13; background:#fff4df; }.dp-priority.priority-urgent { color:#c9364a; background:#ffedf0; }.dp-note-item.is-completed .dp-note-item__title strong { text-decoration:line-through; }.dp-note-item__actions { display:flex; gap:3px; }.dp-note-item__actions button { display:grid; place-items:center; width:28px; height:28px; border:0; border-radius:7px; color:var(--dp-muted); background:transparent; }.dp-note-item__actions button:hover { color:var(--dp-blue); background:var(--dp-surface-soft); }
 .dp-field { display:grid; gap:6px; margin-bottom:13px; }.dp-field > span { color:var(--dp-text); font-size:11px; font-weight:800; }.dp-field > span small { color:var(--dp-muted); font-weight:500; }.dp-field .form-control,.dp-field .form-select { min-height:43px; border-color:var(--dp-border); border-radius:9px; color:var(--dp-text); background-color:var(--dp-surface); font-size:12px; box-shadow:none; }.dp-field textarea.form-control { min-height:88px; }.dp-form-hint { display:flex; align-items:center; gap:8px; margin:4px 0 15px; padding:10px; border-radius:9px; color:var(--dp-muted); background:var(--dp-surface-soft); font-size:10px; }.dp-form-hint i { color:var(--dp-blue); }.dp-modal__footer { display:flex; justify-content:flex-end; gap:8px; padding-top:14px; border-top:1px solid var(--dp-border); }.dp-modal--sale .dp-modal__body { padding:16px; }
 @media (max-width:900px) { .dp-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }.dp-sale-cards { grid-template-columns:1fr; }.dp-day { min-height:100px; padding:7px; }.dp-delivery-chip { font-size:8px; } }
-@media (max-width:640px) { .dp-header { align-items:flex-start; flex-direction:column; padding:17px; }.dp-header__actions { width:100%; }.dp-header__actions .dp-btn { flex:1; }.dp-heading h1 { font-size:21px; }.dp-summary { gap:8px; }.dp-stat { min-height:67px; padding:10px; gap:8px; }.dp-stat__icon { flex-basis:32px; width:32px; height:32px; }.dp-stat strong { font-size:17px; }.dp-stat small { font-size:9px; }.dp-toolbar { align-items:stretch; flex-direction:column; }.dp-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }.dp-tabs button { justify-content:center; flex-direction:column; gap:4px; min-height:51px; padding:5px 2px; font-size:9px; }.dp-month-nav { justify-content:center; }.dp-day { min-height:78px; padding:5px 4px; }.dp-day__top { justify-content:center; margin-bottom:4px; }.dp-day__count,.dp-day__empty { display:none; }.dp-delivery-chip { padding:3px; font-size:0; text-align:center; }.dp-delivery-chip i { margin:0; font-size:9px; }.dp-more { text-align:center; font-size:8px; }.dp-day__notes { justify-content:center; gap:3px; padding-top:4px; }.dp-day__notes small { display:none; }.dp-weekdays span { padding:9px 2px; font-size:8px; }.dp-legend { gap:9px; font-size:9px; }.dp-group__heading { gap:8px; padding:12px; }.dp-group__date { min-width:0; flex-wrap:wrap; gap:5px; }.dp-group__meta { margin-left:auto; font-size:9px; }.dp-sale-row { gap:6px; }.dp-sale-row strong { font-size:10px; }.dp-status { padding:4px 5px; font-size:8px; }.dp-overlay { align-items:flex-end; padding:0; }.dp-modal { width:100%; max-height:94vh; border-radius:18px 18px 0 0; }.dp-modal__header { padding:15px 17px; }.dp-modal__body { padding:15px 17px; }.dp-modal__header h2 { font-size:16px; } }
+@media (max-width:640px) { .dp-header { align-items:flex-start; flex-direction:column; padding:17px; }.dp-header__actions { width:100%; }.dp-header__actions .dp-btn { flex:1; }.dp-heading h1 { font-size:21px; }.dp-summary { gap:8px; }.dp-stat { min-height:67px; padding:10px; gap:8px; }.dp-stat__icon { flex-basis:32px; width:32px; height:32px; }.dp-stat strong { font-size:17px; }.dp-stat small { font-size:9px; }.dp-toolbar { align-items:stretch; flex-direction:column; }.dp-mode-switch { justify-content:center; }.dp-mode-switch button { flex:1; }.dp-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }.dp-tabs button { justify-content:center; flex-direction:column; gap:4px; min-height:51px; padding:5px 2px; font-size:9px; }.dp-month-nav { justify-content:center; }.dp-day { min-height:78px; padding:5px 4px; }.dp-day__top { justify-content:center; margin-bottom:4px; }.dp-day__count,.dp-day__empty { display:none; }.dp-delivery-chip { padding:3px; font-size:0; text-align:center; }.dp-delivery-chip i { margin:0; font-size:9px; }.dp-more { text-align:center; font-size:8px; }.dp-day__notes { justify-content:center; gap:3px; padding-top:4px; }.dp-day__notes small { display:none; }.dp-weekdays span { padding:9px 2px; font-size:8px; }.dp-legend { gap:9px; font-size:9px; }.dp-group__heading { gap:8px; padding:12px; }.dp-group__date { min-width:0; flex-wrap:wrap; gap:5px; }.dp-group__meta { margin-left:auto; font-size:9px; }.dp-sale-row { gap:6px; }.dp-sale-row strong { font-size:10px; }.dp-status { padding:4px 5px; font-size:8px; }.dp-overlay { align-items:flex-end; padding:0; }.dp-modal { width:100%; max-height:94vh; border-radius:18px 18px 0 0; }.dp-modal__header { padding:15px 17px; }.dp-modal__body { padding:15px 17px; }.dp-modal__header h2 { font-size:16px; } }
 </style>

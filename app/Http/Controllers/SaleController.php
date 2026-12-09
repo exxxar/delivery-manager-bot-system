@@ -41,10 +41,19 @@ class SaleController extends Controller
         $validated = $request->validate([
             'date_from' => ['required', 'date'],
             'date_to' => ['required', 'date', 'after_or_equal:date_from'],
+            'mode' => ['sometimes', 'in:planned,actual'],
         ]);
+
+        $mode = $validated['mode'] ?? 'planned';
 
         $dateFrom = Carbon::parse($validated['date_from'])->startOfDay();
         $dateTo = Carbon::parse($validated['date_to'])->endOfDay();
+
+        // Планируемые доставки группируем по planned_delivery_date,
+        // актуальные — по фактической дате завершённой доставки.
+        $dateColumn = $mode === 'actual'
+            ? 'actual_delivery_date'
+            : 'planned_delivery_date';
 
         $agent = Agent::where('user_id', $botUser->id)->first();
 
@@ -58,12 +67,16 @@ class SaleController extends Controller
                 'category',
             ])
             ->withCount('comments')
-            ->whereNotNull('planned_delivery_date')
-            ->whereBetween('planned_delivery_date', [
-                $dateFrom->toDateString(),
-                $dateTo->toDateString(),
-            ])
-            ->whereNotIn('status', ['completed', 'rejected']);
+            ->whereNotNull($dateColumn)
+            ->whereBetween($dateColumn, [$dateFrom, $dateTo]);
+
+        if ($mode === 'actual') {
+            // Фактическими считаем завершённые сделки с заполненной датой.
+            $query->where('status', 'completed');
+        } else {
+            // В план не включаем уже завершённые и отклонённые сделки.
+            $query->whereNotIn('status', ['completed', 'rejected']);
+        }
 
         if ($botUser->role == RoleEnum::AGENT->value) {
             $query->where(function ($q) use ($botUser, $agent) {
@@ -77,12 +90,12 @@ class SaleController extends Controller
         }
 
         $sales = $query
-            ->orderBy('planned_delivery_date')
+            ->orderBy($dateColumn)
             ->orderBy('agent_id')
             ->get();
 
-        $byDate = $sales->groupBy(function ($sale) {
-            return Carbon::parse($sale->planned_delivery_date)->format('Y-m-d');
+        $byDate = $sales->groupBy(function ($sale) use ($dateColumn) {
+            return Carbon::parse($sale->{$dateColumn})->format('Y-m-d');
         });
 
         $byAgent = $sales->groupBy(function ($sale) {
@@ -90,10 +103,10 @@ class SaleController extends Controller
         });
 
         return response()->json([
+            'mode' => $mode,
+            'date_field' => $dateColumn,
             'sales' => $sales,
-
             'by_date' => $byDate,
-
             'by_agent' => $byAgent->map(function ($items) {
                 $first = $items->first();
 
@@ -106,7 +119,6 @@ class SaleController extends Controller
                     'sales' => $items,
                 ];
             })->values(),
-
             'total' => $sales->count(),
         ]);
     }
