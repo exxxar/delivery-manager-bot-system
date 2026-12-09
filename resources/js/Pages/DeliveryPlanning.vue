@@ -187,6 +187,10 @@
                                   :class="`status-${sale.status}`">{{ saleStatuses[sale.status] || sale.status }}</span>
                             <button type="button" class="dp-icon-btn" title="Редактировать сделку"
                                     @click="editSale(sale)"><i class="fa-regular fa-pen-to-square"></i></button>
+                            <button type="button" class="dp-icon-btn dp-icon-btn--danger"
+                                    title="Удалить сделку" @click.stop="requestSaleDelete(sale)">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
                         </div>
                         <div v-if="!selectedAgentSales.length" class="dp-inline-empty">Сделок нет.</div>
                         <div v-if="selectedAgentData && selectedAgentData.current_page < selectedAgentData.last_page"
@@ -244,6 +248,10 @@
                                 <template #actions>
                                     <button type="button" class="sale-card__menu-button" title="Редактировать"
                                             @click.stop="editSale(sale)"><i class="fa-solid fa-pen"></i></button>
+                                    <button type="button" class="sale-card__menu-button dp-delete-card-button"
+                                            title="Удалить сделку" @click.stop="requestSaleDelete(sale)">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
                                 </template>
                             </SaleCard>
                         </div>
@@ -314,8 +322,47 @@
                         <template #actions>
                             <button type="button" class="sale-card__menu-button" title="Редактировать"
                                     @click.stop="editSale(focusedSale)"><i class="fa-solid fa-pen"></i></button>
+                            <button type="button" class="sale-card__menu-button dp-delete-card-button"
+                                    title="Удалить сделку" @click.stop="requestSaleDelete(focusedSale)">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
                         </template>
                     </SaleCard>
+                </div>
+            </section>
+        </div>
+
+        <!-- ПОДТВЕРЖДЕНИЕ УДАЛЕНИЯ СДЕЛКИ -->
+        <div v-if="saleToDelete" class="dp-overlay dp-overlay--top" @click.self="cancelSaleDelete">
+            <section class="dp-modal dp-modal--confirm" role="alertdialog" aria-modal="true"
+                     aria-labelledby="dp-delete-title">
+                <header class="dp-modal__header">
+                    <div>
+                        <span class="dp-eyebrow">Подтверждение действия</span>
+                        <h2 id="dp-delete-title">Удалить сделку?</h2>
+                    </div>
+                    <button type="button" class="dp-close" aria-label="Закрыть"
+                            :disabled="deletingSale" @click="cancelSaleDelete">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </header>
+                <div class="dp-modal__body">
+                    <div class="dp-delete-warning">
+                        <span class="dp-delete-warning__icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                        <div>
+                            <strong>{{ saleToDelete.title || `Сделка #${saleToDelete.id}` }}</strong>
+                            <p>Сделка будет удалена. Это действие нельзя отменить.</p>
+                        </div>
+                    </div>
+                    <footer class="dp-modal__footer">
+                        <button type="button" class="dp-btn dp-btn--light"
+                                :disabled="deletingSale" @click="cancelSaleDelete">Отмена</button>
+                        <button type="button" class="dp-btn dp-btn--danger"
+                                :disabled="deletingSale" @click="confirmSaleDelete">
+                            <i :class="deletingSale ? 'fa-solid fa-spinner fa-spin' : 'fa-regular fa-trash-can'"></i>
+                            {{ deletingSale ? 'Удаляем…' : 'Удалить сделку' }}
+                        </button>
+                    </footer>
                 </div>
             </section>
         </div>
@@ -437,6 +484,8 @@ export default {
             saleFormOpen: false,
             editingSale: null,
             saleFormPrefill: null,
+            saleToDelete: null,
+            deletingSale: false,
             isDark: false,
             themeObserver: null,
             weekDays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
@@ -796,6 +845,53 @@ export default {
         async deleteNote(note) {
             if (!window.confirm(`Удалить заметку «${note.title}»?`)) return
             await this.notesStore.remove(note.id)
+        },
+        requestSaleDelete(sale) {
+            if (!sale?.id || this.deletingSale) return
+            this.saleToDelete = sale
+        },
+        cancelSaleDelete() {
+            if (this.deletingSale) return
+            this.saleToDelete = null
+        },
+        async confirmSaleDelete() {
+            if (!this.saleToDelete?.id || this.deletingSale) return
+
+            const sale = this.saleToDelete
+            const saleId = Number(sale.id)
+            this.deletingSale = true
+
+            try {
+                await this.salesStore.deleteSale(saleId)
+
+                // Закрываем открытые окна этой сделки.
+                if (Number(this.focusedSale?.id) === saleId) this.closeSaleCardModal()
+                if (Number(this.editingSale?.id) === saleId) {
+                    this.saleFormOpen = false
+                    this.editingSale = null
+                }
+
+                this.saleToDelete = null
+
+                // Перезагружаем сводку и открытые списки, чтобы обновились счётчики и пагинация.
+                this.salesStore.clearPlanningCache?.()
+                await this.loadData()
+
+                if (this.selectedDate) {
+                    this.selectedDayData = null
+                    await this.loadDayPage(1)
+                }
+
+                if (this.selectedAgentId !== null) {
+                    this.selectedAgentData = null
+                    await this.loadAgentPage(1)
+                }
+            } catch (error) {
+                console.error('Не удалось удалить сделку:', error)
+                window.alert(error?.response?.data?.message || 'Не удалось удалить сделку. Попробуйте ещё раз.')
+            } finally {
+                this.deletingSale = false
+            }
         },
         openNewSale() {
             this.editingSale = null
@@ -1974,6 +2070,73 @@ export default {
 .dp-agent-group__toggle header > i {
     color: var(--dp-muted);
     font-size: 11px;
+}
+
+.dp-icon-btn--danger {
+    color: #d64545;
+}
+
+.dp-icon-btn--danger:hover,
+.dp-delete-card-button:hover {
+    color: #fff;
+    border-color: #d64545;
+    background: #d64545;
+}
+
+.dp-modal--confirm {
+    width: min(100%, 480px);
+}
+
+.dp-delete-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    padding: 14px;
+    border: 1px solid rgba(214, 69, 69, .2);
+    border-radius: 12px;
+    background: rgba(214, 69, 69, .06);
+}
+
+.dp-delete-warning__icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    color: #d64545;
+    background: rgba(214, 69, 69, .12);
+}
+
+.dp-delete-warning strong {
+    display: block;
+    color: var(--dp-text);
+    font-size: 13px;
+}
+
+.dp-delete-warning p {
+    margin: 5px 0 0;
+    color: var(--dp-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.dp-btn--danger {
+    color: #fff;
+    border-color: #d64545;
+    background: #d64545;
+}
+
+.dp-btn--danger:hover:not(:disabled) {
+    color: #fff;
+    border-color: #b92f2f;
+    background: #b92f2f;
+}
+
+.dp-btn:disabled,
+.dp-close:disabled {
+    cursor: not-allowed;
+    opacity: .6;
 }
 
 @media (max-width: 900px) {
