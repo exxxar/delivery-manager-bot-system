@@ -6,8 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Request;
-
+use Illuminate\Http\Request;
 class DuplicateProductsController extends Controller
 {
     public function index(): JsonResponse
@@ -89,7 +88,7 @@ class DuplicateProductsController extends Controller
         if (($request->user()?->role ?? 0) < 3) {
             return response()->json([
                 'success' => false,
-                    'message' => 'Недостаточно прав для удаления товара.',
+                'message' => 'Недостаточно прав для удаления товара.',
             ], 403);
         }
 
