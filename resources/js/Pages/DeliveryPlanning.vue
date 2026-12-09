@@ -1473,7 +1473,7 @@ export default {
     background: #CDDC39;
 }
 
-.status-pending, .status-planned {
+.status-pending {
     color: #a66a13;
     background: #fff4df;
 }
