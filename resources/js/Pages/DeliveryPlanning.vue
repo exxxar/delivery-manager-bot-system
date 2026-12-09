@@ -1791,11 +1791,26 @@ export default {
     display: grid;
     grid-template-columns:repeat(2, minmax(0, 1fr));
     gap: 12px;
+
 }
 
 .dp-sale-card-wrap {
     min-width: 0;
     border-radius: 12px;
+    padding:10px;
+
+}
+
+
+.dp-sale-card-wrap .sale-card__actions {
+    width: 100px;
+}
+.dp-sale-card-wrap  .sale-card__menu-button {
+    padding: 10px;
+}
+
+.dp-sale-card-wrap  .sale-card__menu-button:nth-of-type(1) {
+    margin-right:5px;
 }
 
 .dp-sale-card-wrap :deep(.sale-card) {
