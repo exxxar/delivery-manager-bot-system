@@ -1802,16 +1802,6 @@ export default {
 }
 
 
-.dp-sale-card-wrap .sale-card__actions {
-    width: 100px;
-}
-.dp-sale-card-wrap  .sale-card__menu-button {
-    padding: 10px;
-}
-
-.dp-sale-card-wrap  .sale-card__menu-button:nth-of-type(1) {
-    margin-right:5px;
-}
 
 .dp-sale-card-wrap :deep(.sale-card) {
     height: 100%;
@@ -2349,4 +2339,16 @@ export default {
         font-size: 16px;
     }
 }
+
+.dp-sale-card-wrap .sale-card__actions {
+    width: 100px !important;
+}
+.dp-sale-card-wrap  .sale-card__menu-button {
+    padding: 10px;
+}
+
+.dp-sale-card-wrap  .sale-card__menu-button:nth-of-type(1) {
+    margin-right:5px;
+}
+
 </style>
