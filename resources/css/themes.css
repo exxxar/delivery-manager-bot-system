@@ -6881,6 +6881,10 @@ html[data-theme=dark] .admin-dashboard {
     background: rgba(31, 41, 55, .96) !important;
 }
 
+.dp-sale-card-wrap .sale-card{
+    padding:10px !important;
+}
+
 .dp-sale-card-wrap .sale-card__actions {
     width: 100px !important;
 }
