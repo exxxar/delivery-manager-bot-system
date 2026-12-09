@@ -36,9 +36,16 @@ export const useSalesStore = defineStore('sales', {
         progress: 0,
         error: null as string | null,
 
-        planningItems: [],
+        // Планировщик: сводка месяца и отдельные кэши страниц.
+        planningItems: [] as Sale[],
         planningLoading: false,
-        planningData: null,
+        planningData: null as any,
+        planningSummary: null as any,
+        planningSummaryRequestId: 0,
+        planningDayCache: {} as Record<string, any>,
+        planningDayLoading: {} as Record<string, boolean>,
+        planningAgentCache: {} as Record<string, any>,
+        planningAgentLoading: {} as Record<string, boolean>,
 
         incompleteItems: [],
         incompletePagination: null,
@@ -56,7 +63,16 @@ export const useSalesStore = defineStore('sales', {
     },
     actions: {
 
-        async fetchPlanning(dateFrom: string, dateTo: string, mode: 'planned' | 'actual' = 'planned') {
+        /**
+         * Загружает только месячную сводку: количество сделок по датам
+         * и агрегаты по администраторам. Полные модели сделок не запрашиваются.
+         */
+        async fetchPlanning(
+            dateFrom: string,
+            dateTo: string,
+            mode: 'planned' | 'actual' = 'planned'
+        ) {
+            const requestId = ++this.planningSummaryRequestId
             this.planningLoading = true
 
             try {
@@ -68,23 +84,140 @@ export const useSalesStore = defineStore('sales', {
                         params: {
                             date_from: dateFrom,
                             date_to: dateTo,
-                            mode
+                            mode,
+                            view: 'summary'
                         }
                     }
                 )
 
-                this.planningItems = data.sales || []
-                this.planningData = data
+                // Не позволяем ответу предыдущего месяца затереть новый.
+                if (requestId === this.planningSummaryRequestId) {
+                    this.planningSummary = data
+                    this.planningData = data
+                    this.planningItems = []
+                }
 
                 return data
             } catch (error) {
-                console.error('Ошибка загрузки планировщика:', error)
-                useAlertStore().show('Не удалось загрузить план доставок', 'error')
+                console.error('Ошибка загрузки сводки планировщика:', error)
+                if (requestId === this.planningSummaryRequestId) {
+                    useAlertStore().show('Не удалось загрузить сводку доставок', 'error')
+                }
                 throw error
             } finally {
-                this.planningLoading = false
+                if (requestId === this.planningSummaryRequestId) {
+                    this.planningLoading = false
+                }
             }
         },
+
+        /**
+         * Загружает одну страницу сделок выбранного дня.
+         * Ответы кэшируются по режиму, дате и странице.
+         */
+        async fetchPlanningDay(
+            date: string,
+            dateFrom: string,
+            dateTo: string,
+            mode: 'planned' | 'actual' = 'planned',
+            page = 1,
+            perPage = 25,
+            force = false
+        ) {
+            const cacheKey = `${mode}:${date}:${page}:${perPage}`
+
+            if (!force && this.planningDayCache[cacheKey]) {
+                return this.planningDayCache[cacheKey]
+            }
+
+            this.planningDayLoading[cacheKey] = true
+
+            try {
+                const { data } = await makeAxiosFactory(
+                    '/sales/planning',
+                    'GET',
+                    {},
+                    {
+                        params: {
+                            date_from: dateFrom,
+                            date_to: dateTo,
+                            date,
+                            mode,
+                            view: 'day',
+                            page,
+                            per_page: perPage
+                        }
+                    }
+                )
+
+                this.planningDayCache[cacheKey] = data
+                if (page === 1) {
+                    this.planningItems = data.data || []
+                }
+
+                return data
+            } catch (error) {
+                console.error('Ошибка загрузки сделок за день:', error)
+                throw error
+            } finally {
+                delete this.planningDayLoading[cacheKey]
+            }
+        },
+
+        /**
+         * Загружает постраничный список сделок выбранного администратора.
+         * agentId=0 означает сделки без назначенного администратора.
+         */
+        async fetchPlanningAgent(
+            agentId: number,
+            dateFrom: string,
+            dateTo: string,
+            mode: 'planned' | 'actual' = 'planned',
+            page = 1,
+            perPage = 25,
+            force = false
+        ) {
+            const cacheKey = `${mode}:${dateFrom}:${dateTo}:${agentId}:${page}:${perPage}`
+
+            if (!force && this.planningAgentCache[cacheKey]) {
+                return this.planningAgentCache[cacheKey]
+            }
+
+            this.planningAgentLoading[cacheKey] = true
+
+            try {
+                const { data } = await makeAxiosFactory(
+                    '/sales/planning',
+                    'GET',
+                    {},
+                    {
+                        params: {
+                            date_from: dateFrom,
+                            date_to: dateTo,
+                            agent_id: agentId,
+                            mode,
+                            view: 'agent',
+                            page,
+                            per_page: perPage
+                        }
+                    }
+                )
+
+                this.planningAgentCache[cacheKey] = data
+                return data
+            } catch (error) {
+                console.error('Ошибка загрузки сделок администратора:', error)
+                throw error
+            } finally {
+                delete this.planningAgentLoading[cacheKey]
+            }
+        },
+
+        clearPlanningCache() {
+            this.planningDayCache = {}
+            this.planningAgentCache = {}
+        },
+
         async fetchMyDeliveries(page = 1, month = null, status = 'all', perPage = 20) {
             this.myDeliveriesLoading = true
             try {

@@ -28,13 +28,21 @@ use Throwable;
 class SaleController extends Controller
 {
 
+    /**
+     * Планировщик доставок.
+     *
+     * view=summary — лёгкая месячная сводка без загрузки моделей сделок;
+     * view=day     — постраничный список сделок за выбранную дату;
+     * view=agent   — постраничный список сделок выбранного администратора;
+     * view=legacy  — прежний формат ответа для обратной совместимости.
+     */
     public function planning(Request $request)
     {
         $botUser = $request->botUser;
 
         if (!$botUser) {
             return response()->json([
-                'message' => 'Пользователь не авторизован'
+                'message' => 'Пользователь не авторизован',
             ], 401);
         }
 
@@ -42,44 +50,38 @@ class SaleController extends Controller
             'date_from' => ['required', 'date'],
             'date_to' => ['required', 'date', 'after_or_equal:date_from'],
             'mode' => ['sometimes', 'in:planned,actual'],
+            'view' => ['sometimes', 'in:summary,day,agent,legacy'],
+            'date' => ['required_if:view,day', 'nullable', 'date'],
+            'agent_id' => ['required_if:view,agent', 'nullable', 'integer', 'min:0'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
         $mode = $validated['mode'] ?? 'planned';
+        $view = $validated['view'] ?? 'summary';
 
         $dateFrom = Carbon::parse($validated['date_from'])->startOfDay();
         $dateTo = Carbon::parse($validated['date_to'])->endOfDay();
 
-        // Планируемые доставки группируем по planned_delivery_date,
-        // актуальные — по фактической дате завершённой доставки.
         $dateColumn = $mode === 'actual'
             ? 'actual_delivery_date'
             : 'planned_delivery_date';
 
         $agent = Agent::where('user_id', $botUser->id)->first();
 
-        $query = Sale::query()
-            ->with([
-                'product',
-                'agent',
-                'customer',
-                'supplier',
-                'creator',
-                'category',
-            ])
-            ->withCount('comments')
+        $baseQuery = Sale::query()
             ->whereNotNull($dateColumn)
             ->whereBetween($dateColumn, [$dateFrom, $dateTo]);
 
         if ($mode === 'actual') {
-            // Фактическими считаем завершённые сделки с заполненной датой.
-            $query->where('status', 'completed');
+            $baseQuery->where('status', 'completed');
         } else {
-            // В план не включаем уже завершённые и отклонённые сделки.
-            $query->whereNotIn('status', ['completed', 'rejected']);
+            $baseQuery->whereNotIn('status', ['completed', 'rejected']);
         }
 
+        // Сохраняем прежнюю область видимости агента.
         if ($botUser->role == RoleEnum::AGENT->value) {
-            $query->where(function ($q) use ($botUser, $agent) {
+            $baseQuery->where(function ($q) use ($botUser, $agent) {
                 if (!$agent) {
                     $q->where('created_by_id', $botUser->id);
                 } else {
@@ -89,37 +91,152 @@ class SaleController extends Controller
             });
         }
 
-        $sales = $query
-            ->orderBy($dateColumn)
-            ->orderBy('agent_id')
+        $perPage = min((int) ($validated['per_page'] ?? 25), 100);
+
+        if ($view === 'day') {
+            $date = Carbon::parse($validated['date'])->toDateString();
+
+            $sales = (clone $baseQuery)
+                ->with([
+                    'product',
+                    'agent',
+                    'customer',
+                    'supplier',
+                    'creator',
+                    'category',
+                ])
+                ->withCount('comments')
+                ->whereDate($dateColumn, $date)
+                ->orderBy($dateColumn)
+                ->orderBy('agent_id')
+                ->orderBy('id')
+                ->paginate($perPage);
+
+            return response()->json(array_merge($sales->toArray(), [
+                'mode' => $mode,
+                'date' => $date,
+                'date_field' => $dateColumn,
+            ]));
+        }
+
+        if ($view === 'agent') {
+            $agentId = (int) $validated['agent_id'];
+
+            $agentQuery = clone $baseQuery;
+            if ($agentId === 0) {
+                $agentQuery->whereNull('agent_id');
+            } else {
+                $agentQuery->where('agent_id', $agentId);
+            }
+
+            $sales = $agentQuery
+                ->with([
+                    'product',
+                    'agent',
+                    'customer',
+                    'supplier',
+                    'creator',
+                    'category',
+                ])
+                ->withCount('comments')
+                ->orderBy($dateColumn)
+                ->orderBy('id')
+                ->paginate($perPage);
+
+            return response()->json(array_merge($sales->toArray(), [
+                'mode' => $mode,
+                'agent_id' => $agentId,
+                'date_field' => $dateColumn,
+            ]));
+        }
+
+        if ($view === 'legacy') {
+            $sales = (clone $baseQuery)
+                ->with([
+                    'product',
+                    'agent',
+                    'customer',
+                    'supplier',
+                    'creator',
+                    'category',
+                ])
+                ->withCount('comments')
+                ->orderBy($dateColumn)
+                ->orderBy('agent_id')
+                ->get();
+
+            $byDate = $sales->groupBy(function ($sale) use ($dateColumn) {
+                return Carbon::parse($sale->{$dateColumn})->format('Y-m-d');
+            });
+
+            $byAgent = $sales->groupBy(function ($sale) {
+                return $sale->agent_id ?? 'without_agent';
+            });
+
+            return response()->json([
+                'mode' => $mode,
+                'date_field' => $dateColumn,
+                'sales' => $sales,
+                'by_date' => $byDate,
+                'by_agent' => $byAgent->map(function ($items) {
+                    $first = $items->first();
+
+                    return [
+                        'agent_id' => $first->agent_id,
+                        'agent_name' => $first->agent?->name
+                                ?? $first->creator?->name
+                                ?? 'Без администратора',
+                        'count' => $items->count(),
+                        'sales' => $items,
+                    ];
+                })->values(),
+                'total' => $sales->count(),
+            ]);
+        }
+
+        // Сводка строится агрегатными SQL-запросами — сами сделки не загружаются.
+        $byDateRows = (clone $baseQuery)
+            ->selectRaw("DATE({$dateColumn}) as delivery_date, COUNT(*) as count")
+            ->groupByRaw("DATE({$dateColumn})")
+            ->orderBy('delivery_date')
             ->get();
 
-        $byDate = $sales->groupBy(function ($sale) use ($dateColumn) {
-            return Carbon::parse($sale->{$dateColumn})->format('Y-m-d');
-        });
+        $agentRows = (clone $baseQuery)
+            ->selectRaw('agent_id, COUNT(*) as count')
+            ->groupBy('agent_id')
+            ->get();
 
-        $byAgent = $sales->groupBy(function ($sale) {
-            return $sale->agent_id ?? 'without_agent';
-        });
+        $agentIds = $agentRows
+            ->pluck('agent_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $agentsById = $agentIds->isNotEmpty()
+            ? Agent::whereIn('id', $agentIds)->get()->keyBy('id')
+            : collect();
+
+        $byAgent = $agentRows->map(function ($row) use ($agentsById) {
+            $agentId = $row->agent_id ? (int) $row->agent_id : null;
+            $agentModel = $agentId ? $agentsById->get($agentId) : null;
+
+            return [
+                'agent_id' => $agentId,
+                'agent_name' => $agentModel?->name ?? 'Без администратора',
+                'count' => (int) $row->count,
+            ];
+        })->values();
 
         return response()->json([
             'mode' => $mode,
             'date_field' => $dateColumn,
-            'sales' => $sales,
-            'by_date' => $byDate,
-            'by_agent' => $byAgent->map(function ($items) {
-                $first = $items->first();
-
-                return [
-                    'agent_id' => $first->agent_id,
-                    'agent_name' => $first->agent?->name
-                            ?? $first->creator?->name
-                            ?? 'Без администратора',
-                    'count' => $items->count(),
-                    'sales' => $items,
-                ];
-            })->values(),
-            'total' => $sales->count(),
+            'date_from' => $dateFrom->toDateString(),
+            'date_to' => $dateTo->toDateString(),
+            'total' => (clone $baseQuery)->count(),
+            'by_date' => $byDateRows->mapWithKeys(function ($row) {
+                return [$row->delivery_date => (int) $row->count];
+            }),
+            'by_agent' => $byAgent,
         ]);
     }
 

@@ -408,7 +408,7 @@ export default {
             product: null,
             supplier: null,
             isEdit: false,
-            deliveryDateMode: 'planned'
+            deliveryDateMode: 'actual'
         }
     },
     created() {

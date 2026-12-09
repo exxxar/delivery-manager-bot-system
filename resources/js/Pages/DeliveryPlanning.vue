@@ -1,5 +1,4 @@
 <template>
-    <BackBtn />
     <section class="delivery-planning" :class="{ 'is-dark': isDark }">
         <header class="dp-header">
             <div class="dp-heading">
@@ -23,7 +22,7 @@
         <div class="dp-summary">
             <div class="dp-stat">
                 <span class="dp-stat__icon dp-stat__icon--blue"><i class="fa-solid fa-truck-fast"></i></span>
-                <span><strong>{{ salesStore.planningItems.length }}</strong><small>Доставок в периоде</small></span>
+                <span><strong>{{ planningTotal }}</strong><small>Доставок в периоде</small></span>
             </div>
             <div class="dp-stat">
                 <span class="dp-stat__icon dp-stat__icon--violet"><i class="fa-regular fa-note-sticky"></i></span>
@@ -80,11 +79,11 @@
             </div>
         </div>
 
-        <div v-if="salesStore.planningLoading || notesStore.loading" class="dp-loading">
-            <span class="dp-spinner"></span> Загружаем планировщик…
+        <div v-if="salesStore.planningLoading || notesStore.loading" class="dp-loading dp-loading--inline">
+            <span class="dp-spinner"></span> Обновляем сводку…
         </div>
 
-        <template v-else>
+        <template>
             <!-- МЕСЯЧНЫЙ КАЛЕНДАРЬ -->
             <div v-if="activeView === 'calendar'" class="dp-calendar">
                 <div class="dp-weekdays">
@@ -99,19 +98,18 @@
                         :class="{
                             'is-outside': !day.inMonth,
                             'is-today': day.isToday,
-                            'has-items': day.sales.length || day.notes.length
+                            'has-items': day.salesCount || day.notes.length
                         }"
                         @click="openDay(day.date)"
                     >
                         <span class="dp-day__top">
                             <b>{{ day.dayNumber }}</b>
-                            <span v-if="day.sales.length" class="dp-day__count">{{ day.sales.length }} достав.</span>
+                            <span v-if="day.salesCount" class="dp-day__count">{{ day.salesCount }} достав.</span>
                         </span>
-                        <span v-if="day.sales.length" class="dp-day__sales">
-                            <span v-for="sale in day.sales.slice(0, 2)" :key="sale.id" class="dp-delivery-chip">
-                                <i class="fa-solid fa-truck"></i>{{ sale.title || `Сделка #${sale.id}` }}
+                        <span v-if="day.salesCount" class="dp-day__sales">
+                            <span class="dp-delivery-chip">
+                                <i class="fa-solid fa-truck"></i>{{ day.salesCount }} доставок · открыть
                             </span>
-                            <span v-if="day.sales.length > 2" class="dp-more">+{{ day.sales.length - 2 }} ещё</span>
                         </span>
                         <span v-if="day.notes.length" class="dp-day__notes">
                             <span
@@ -123,7 +121,7 @@
                             ></span>
                             <small>{{ day.notes.length }} замет.</small>
                         </span>
-                        <span v-if="!day.sales.length && !day.notes.length" class="dp-day__empty">—</span>
+                        <span v-if="!day.salesCount && !day.notes.length" class="dp-day__empty">—</span>
                     </button>
                 </div>
                 <div class="dp-legend">
@@ -139,18 +137,14 @@
                 <article v-for="group in dateGroups" :key="group.date" class="dp-group">
                     <button class="dp-group__heading" type="button" @click="openDay(group.date)">
                         <span class="dp-group__date"><b>{{ formatDayNumber(group.date) }}</b><span>{{ formatWeekday(group.date) }}</span></span>
-                        <span class="dp-group__meta">{{ group.sales.length }} доставок · {{ notesForDate(group.date).length }} заметок</span>
+                        <span class="dp-group__meta">{{ group.count }} доставок · {{ notesForDate(group.date).length }} заметок</span>
                         <i class="fa-solid fa-chevron-right"></i>
                     </button>
                     <div class="dp-group__sales">
-                        <div v-for="sale in group.sales" :key="sale.id" class="dp-sale-row">
-                            <div><strong>{{ sale.title || `Сделка #${sale.id}` }}</strong><small>#{{ sale.id }} · {{ sale.agent?.name || sale.creator?.name || 'Без администратора' }}</small></div>
-                            <span class="dp-status" :class="`status-${sale.status}`">{{ saleStatuses[sale.status] || sale.status }}</span>
-                            <button type="button" class="dp-icon-btn" title="Редактировать сделку" @click="editSale(sale)"><i class="fa-regular fa-pen-to-square"></i></button>
-                        </div>
                         <div v-for="note in notesForDate(group.date)" :key="`note-${note.id}`" class="dp-note-row" :class="`priority-${note.priority}`">
                             <i class="fa-regular fa-note-sticky"></i><span :class="{ 'is-completed': note.is_completed }">{{ note.title }}</span><small>{{ priorityLabel(note.priority) }}</small>
                         </div>
+                        <div v-if="!group.count && !notesForDate(group.date).length" class="dp-inline-empty">На эту дату нет доставок и заметок.</div>
                     </div>
                 </article>
                 <div v-if="!dateGroups.length" class="dp-empty-state"><i class="fa-regular fa-calendar-xmark"></i><strong>Доставок пока нет</strong><span>{{ planningMode === 'planned' ? 'В этом месяце нет планируемых доставок.' : 'В этом месяце нет актуальных доставок.' }}</span></div>
@@ -158,14 +152,27 @@
 
             <!-- ГРУППИРОВКА ПО АДМИНИСТРАТОРАМ -->
             <div v-else class="dp-groups">
-                <article v-for="agent in agentGroups" :key="agent.agent_id || 'without-agent'" class="dp-agent-group">
-                    <header><span class="dp-agent-avatar"><i class="fa-solid fa-user"></i></span><div><strong>{{ agent.agent_name }}</strong><small>{{ agent.count }} доставок</small></div></header>
-                    <div class="dp-agent-group__sales">
-                        <div v-for="sale in agent.sales" :key="sale.id" class="dp-sale-row">
-                            <div><strong>{{ sale.title || `Сделка #${sale.id}` }}</strong><small>{{ formatDate(saleDate(sale)) }} · #{{ sale.id }}</small></div>
-                            <span class="dp-status" :class="`status-${sale.status}`">{{ saleStatuses[sale.status] || sale.status }}</span>
-                            <button type="button" class="dp-icon-btn" title="Редактировать сделку" @click="editSale(sale)"><i class="fa-regular fa-pen-to-square"></i></button>
-                        </div>
+                <article v-for="agent in agentGroups" :key="agent.agent_id ?? 'without-agent'" class="dp-agent-group">
+                    <button type="button" class="dp-agent-group__toggle" @click="openAgent(agent)">
+                        <header>
+                            <span class="dp-agent-avatar"><i class="fa-solid fa-user"></i></span>
+                            <div><strong>{{ agent.agent_name }}</strong><small>{{ agent.count }} доставок</small></div>
+                            <i class="fa-solid" :class="selectedAgentId === (agent.agent_id ?? 0) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                        </header>
+                    </button>
+                    <div v-if="selectedAgentId === (agent.agent_id ?? 0)" class="dp-agent-group__sales">
+                        <div v-if="selectedAgentLoading" class="dp-inline-loading"><span class="dp-spinner"></span> Загружаем сделки…</div>
+                        <template v-else>
+                            <div v-for="sale in selectedAgentSales" :key="sale.id" class="dp-sale-row">
+                                <div><strong>{{ sale.title || `Сделка #${sale.id}` }}</strong><small>{{ formatDate(saleDate(sale)) }} · #{{ sale.id }}</small></div>
+                                <span class="dp-status" :class="`status-${sale.status}`">{{ saleStatuses[sale.status] || sale.status }}</span>
+                                <button type="button" class="dp-icon-btn" title="Редактировать сделку" @click="editSale(sale)"><i class="fa-regular fa-pen-to-square"></i></button>
+                            </div>
+                            <div v-if="!selectedAgentSales.length" class="dp-inline-empty">Сделок нет.</div>
+                            <div v-if="selectedAgentData && selectedAgentData.current_page < selectedAgentData.last_page" class="dp-load-more">
+                                <button type="button" class="dp-btn dp-btn--light dp-btn--small" @click="loadAgentPage(selectedAgentData.current_page + 1)">Показать ещё</button>
+                            </div>
+                        </template>
                     </div>
                 </article>
                 <div v-if="!agentGroups.length" class="dp-empty-state"><i class="fa-solid fa-users"></i><strong>Нет доставок по администраторам</strong><span>{{ planningMode === 'planned' ? 'Добавьте плановые даты в сделки, чтобы они появились здесь.' : 'В этом периоде нет завершённых доставок с фактической датой.' }}</span></div>
@@ -181,13 +188,14 @@
                 </header>
                 <div class="dp-modal__body">
                     <div class="dp-section-title">
-                        <div><i class="fa-solid fa-truck-fast"></i><strong>Доставки</strong><small>{{ selectedDaySales.length }}</small></div>
+                        <div><i class="fa-solid fa-truck-fast"></i><strong>Доставки</strong><small>{{ selectedDayData?.total ?? selectedDaySales.length }}</small></div>
                         <button type="button" class="dp-btn dp-btn--small dp-btn--primary" @click="openNewSale">
                             <i class="fa-solid fa-plus"></i> Добавить продажу
                         </button>
                     </div>
-                    <div v-if="selectedDaySales.length" class="dp-sale-cards">
-                        <div v-for="sale in selectedDaySales" :key="sale.id" class="dp-sale-card-wrap">
+                    <div v-if="selectedDayLoading" class="dp-inline-loading"><span class="dp-spinner"></span> Загружаем доставки за день…</div>
+                    <div v-else-if="selectedDaySales.length" class="dp-sale-cards">
+                        <div v-for="sale in (selectedDate ? selectedDaySales : [])" :key="sale.id" class="dp-sale-card-wrap">
                             <SaleCard
                                 :sale="sale"
                                 :field_visible="{}"
@@ -201,7 +209,10 @@
                             </SaleCard>
                         </div>
                     </div>
-                    <div v-else class="dp-inline-empty">На эту дату доставок нет.</div>
+                    <div v-else-if="!selectedDayLoading" class="dp-inline-empty">На эту дату доставок нет.</div>
+                    <div v-if="selectedDayData && selectedDayData.current_page < selectedDayData.last_page" class="dp-load-more">
+                        <button type="button" class="dp-btn dp-btn--light dp-btn--small" :disabled="selectedDayLoading" @click="loadDayPage(selectedDayData.current_page + 1)">Показать ещё</button>
+                    </div>
 
                     <div class="dp-section-title dp-section-title--notes"><div><i class="fa-regular fa-note-sticky"></i><strong>Мои заметки</strong><small>{{ selectedDayNotes.length }}</small></div><button type="button" class="dp-btn dp-btn--small dp-btn--primary" @click="openNewNote"><i class="fa-solid fa-plus"></i> Добавить</button></div>
                     <div v-if="selectedDayNotes.length" class="dp-note-list">
@@ -225,7 +236,7 @@
                     <label class="dp-field"><span>Заголовок</span><input v-model.trim="noteForm.title" type="text" class="form-control" maxlength="180" placeholder="Например, позвонить клиенту" required></label>
                     <label class="dp-field"><span>Описание</span><textarea v-model="noteForm.body" class="form-control" rows="3" placeholder="Подробности, телефон, что не забыть…"></textarea></label>
                     <label class="dp-field"><span>Приоритет</span><select v-model="noteForm.priority" class="form-select"><option value="normal">Обычный</option><option value="important">Важный</option><option value="urgent">Срочный</option></select></label>
-                    <label class="dp-field"><span>Связать со сделкой <small>(необязательно)</small></span><select v-model.number="noteForm.sale_id" class="form-select"><option :value="null">Без привязки</option><option v-for="sale in salesStore.planningItems" :key="sale.id" :value="sale.id">#{{ sale.id }} — {{ sale.title || 'Без названия' }}</option></select></label>
+                    <label class="dp-field"><span>Связать со сделкой <small>(необязательно)</small></span><select v-model.number="noteForm.sale_id" class="form-select"><option :value="null">Без привязки</option><option v-for="sale in (selectedDate ? selectedDaySales : [])" :key="sale.id" :value="sale.id">#{{ sale.id }} — {{ sale.title || 'Без названия' }}</option></select></label>
                     <div class="dp-form-hint"><i class="fa-solid fa-lock"></i> Заметку видите только вы. Она не изменит плановую дату доставки.</div>
                     <footer class="dp-modal__footer"><button type="button" class="dp-btn dp-btn--light" @click="noteModalOpen = false">Отмена</button><button type="submit" class="dp-btn dp-btn--primary" :disabled="notesStore.saving || !noteForm.title"><i class="fa-solid fa-check"></i>{{ notesStore.saving ? 'Сохраняем…' : 'Сохранить заметку' }}</button></footer>
                 </form>
@@ -256,7 +267,6 @@
 </template>
 
 <script>
-import BackBtn from "@/Components/BackBtn.vue";
 import SaleCard from '../Components/Sales/Forms/SaleCard.vue'
 import SaleForm from '../Components/Sales/SaleForm.vue'
 import { useSalesStore } from '@/stores/sales'
@@ -271,7 +281,7 @@ const parseYmd = value => {
 
 export default {
     name: 'DeliveryPlanning',
-    components: { SaleCard, SaleForm, BackBtn },
+    components: { SaleCard, SaleForm },
     emits: ['open-sale-comments'],
     data() {
         const now = new Date()
@@ -282,6 +292,14 @@ export default {
             activeView: 'calendar',
             planningMode: 'planned', // planned | actual
             selectedDate: null,
+            selectedDayData: null,
+            selectedDayLoading: false,
+            selectedDayRequestToken: 0,
+            selectedAgentId: null,
+            selectedAgentData: null,
+            selectedAgentLoading: false,
+            selectedAgentRequestToken: 0,
+            loadToken: 0,
             selectedSaleId: null,
             noteModalOpen: false,
             saleFormOpen: false,
@@ -325,7 +343,7 @@ export default {
                     dayNumber: cursor.getDate(),
                     inMonth: cursor.getMonth() === this.currentMonth.getMonth(),
                     isToday: date === today,
-                    sales: this.salesForDate(date),
+                    salesCount: this.salesCountForDate(date),
                     notes: this.notesForDate(date),
                 })
                 cursor.setDate(cursor.getDate() + 1)
@@ -333,7 +351,13 @@ export default {
             return days
         },
         selectedDaySales() {
-            return this.selectedDate ? this.salesForDate(this.selectedDate) : []
+            return this.selectedDayData?.data || []
+        },
+        selectedAgentSales() {
+            return this.selectedAgentData?.data || []
+        },
+        planningTotal() {
+            return Number(this.salesStore.planningSummary?.total || 0)
         },
         selectedDayNotes() {
             return this.selectedDate ? this.notesForDate(this.selectedDate) : []
@@ -346,18 +370,18 @@ export default {
         },
         dateGroups() {
             const groups = new Map()
-            for (const sale of this.salesStore.planningItems) {
-                const date = String(this.saleDate(sale) || '').slice(0, 10)
-                if (!date) continue
-                if (!groups.has(date)) groups.set(date, [])
-                groups.get(date).push(sale)
-            }
-            // Включаем и даты, где есть только личные заметки без доставок.
+            const summary = this.salesStore.planningSummary?.by_date || {}
+            Object.entries(summary).forEach(([date, count]) => {
+                groups.set(date, Number(count || 0))
+            })
+            // Показываем также даты, где есть только личные заметки.
             for (const note of this.notesStore.items) {
                 const date = String(note.note_date || '').slice(0, 10)
-                if (date && !groups.has(date)) groups.set(date, [])
+                if (date && !groups.has(date)) groups.set(date, 0)
             }
-            return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, sales]) => ({ date, sales }))
+            return [...groups.entries()]
+                .sort((a, b) => a[0].localeCompare(b[0]))
+                .map(([date, count]) => ({ date, count }))
         },
         agentGroups() {
             return this.salesStore.planningData?.by_agent || []
@@ -366,11 +390,10 @@ export default {
     watch: {
         currentMonth: {
             deep: false,
-            handler() { this.loadData() }
+            handler() { this.handleScopeChange() }
         },
         planningMode() {
-            this.selectedDate = null
-            this.loadData()
+            this.handleScopeChange()
         }
     },
     mounted() {
@@ -389,22 +412,113 @@ export default {
             return { id: null, note_date: toYmd(new Date()), title: '', body: '', priority: 'normal', sale_id: null }
         },
         async loadData() {
+            const token = ++this.loadToken
             const from = toYmd(this.rangeStart)
             const to = toYmd(this.rangeEnd)
-            await Promise.all([
-                this.salesStore.fetchPlanning(from, to, this.planningMode),
-                this.notesStore.fetch(from, to),
-            ])
+
+            try {
+                await Promise.all([
+                    this.salesStore.fetchPlanning(from, to, this.planningMode),
+                    this.notesStore.fetch(from, to),
+                ])
+            } catch (error) {
+                console.error('Не удалось обновить планировщик:', error)
+            }
+
+            // Не выполняем действия по завершении устаревшей загрузки.
+            if (token !== this.loadToken) return
         },
-        saleDate(sale) {
-            return this.planningMode === 'actual'
-                ? sale.actual_delivery_date
-                : sale.planned_delivery_date
+        handleScopeChange() {
+            this.selectedDate = null
+            this.selectedDayData = null
+            this.selectedAgentId = null
+            this.selectedAgentData = null
+            this.salesStore.clearPlanningCache?.()
+            this.loadData()
         },
-        salesForDate(date) {
-            return this.salesStore.planningItems.filter(
-                sale => String(this.saleDate(sale) || '').slice(0, 10) === date
-            )
+        salesCountForDate(date) {
+            return Number(this.salesStore.planningSummary?.by_date?.[date] || 0)
+        },
+        async openDay(date) {
+            this.selectedDate = date
+            this.selectedDayData = null
+            await this.loadDayPage(1)
+        },
+        async loadDayPage(page = 1) {
+            if (!this.selectedDate) return
+
+            const date = this.selectedDate
+            const mode = this.planningMode
+            const from = toYmd(this.rangeStart)
+            const to = toYmd(this.rangeEnd)
+            const token = ++this.selectedDayRequestToken
+
+            this.selectedDayLoading = true
+            try {
+                const result = await this.salesStore.fetchPlanningDay(
+                    date, from, to, mode, page, 25
+                )
+
+                if (token !== this.selectedDayRequestToken ||
+                    date !== this.selectedDate ||
+                    mode !== this.planningMode) return
+
+                const previous = page > 1 ? (this.selectedDayData?.data || []) : []
+                this.selectedDayData = {
+                    ...result,
+                    data: [...previous, ...(result.data || [])],
+                }
+            } catch (error) {
+                console.error('Не удалось загрузить доставки за день:', error)
+            } finally {
+                if (token === this.selectedDayRequestToken) {
+                    this.selectedDayLoading = false
+                }
+            }
+        },
+        async openAgent(agent) {
+            const agentId = Number(agent.agent_id ?? 0)
+            if (this.selectedAgentId === agentId) {
+                this.selectedAgentId = null
+                this.selectedAgentData = null
+                return
+            }
+
+            this.selectedAgentId = agentId
+            this.selectedAgentData = null
+            await this.loadAgentPage(1)
+        },
+        async loadAgentPage(page = 1) {
+            if (this.selectedAgentId === null) return
+
+            const agentId = this.selectedAgentId
+            const mode = this.planningMode
+            const from = toYmd(this.rangeStart)
+            const to = toYmd(this.rangeEnd)
+            const token = ++this.selectedAgentRequestToken
+
+            this.selectedAgentLoading = true
+            try {
+                const result = await this.salesStore.fetchPlanningAgent(
+                    agentId, from, to, mode, page, 25
+                )
+
+                if (token !== this.selectedAgentRequestToken ||
+                    agentId !== this.selectedAgentId ||
+                    mode !== this.planningMode) return
+
+                const previous = page > 1 ? (this.selectedAgentData?.data || []) : []
+                this.selectedAgentData = {
+                    ...result,
+                    data: [...previous, ...(result.data || [])],
+                }
+            } catch (error) {
+                console.error('Не удалось загрузить сделки администратора:', error)
+            } finally {
+                if (token === this.selectedAgentRequestToken) {
+                    this.selectedAgentLoading = false
+                }
+            }
         },
         setPlanningMode(mode) {
             if (this.planningMode === mode) return
@@ -418,11 +532,18 @@ export default {
         },
         goToday() {
             const now = new Date()
-            this.currentMonth = new Date(now.getFullYear(), now.getMonth(), 1)
-            this.selectedDate = toYmd(now)
-        },
-        openDay(date) {
-            this.selectedDate = date
+            const today = toYmd(now)
+            const targetMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+            const sameMonth = this.currentMonth.getFullYear() === targetMonth.getFullYear()
+                && this.currentMonth.getMonth() === targetMonth.getMonth()
+
+            if (sameMonth) {
+                this.openDay(today)
+                return
+            }
+
+            this.currentMonth = targetMonth
+            this.$nextTick(() => this.openDay(today))
         },
         openNewNote() {
             this.noteForm = this.emptyNoteForm()
@@ -482,7 +603,12 @@ export default {
         async onSaleSaved() {
             this.saleFormOpen = false
             this.editingSale = null
+            this.salesStore.clearPlanningCache?.()
             await this.loadData()
+            if (this.selectedDate) {
+                this.selectedDayData = null
+                await this.loadDayPage(1)
+            }
         },
         formatDate(value) {
             if (!value) return 'Дата не указана'
@@ -570,6 +696,15 @@ export default {
 .dp-overlay { position:fixed; z-index:1060; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(12,20,35,.58); backdrop-filter:blur(4px); }.dp-overlay--top { z-index:1080; }.dp-modal { display:flex; flex-direction:column; width:min(100%,560px); max-height:min(92vh,900px); overflow:hidden; border:1px solid var(--dp-border); border-radius:18px; background:var(--dp-surface); box-shadow:0 24px 80px rgba(0,0,0,.25); }.dp-modal--wide { width:min(100%,920px); }.dp-modal--sale { width:min(100%,900px); }.dp-modal__header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:17px 21px; border-bottom:1px solid var(--dp-border); background:var(--dp-surface); }.dp-modal__header h2 { margin:0; color:var(--dp-text); font-size:18px; font-weight:850; }.dp-close { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border:1px solid var(--dp-border); border-radius:9px; color:var(--dp-muted); background:var(--dp-surface-soft); }.dp-modal__body { overflow:auto; padding:19px 21px; }.dp-section-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }.dp-section-title > div { display:flex; align-items:center; gap:9px; color:var(--dp-blue); }.dp-section-title strong { color:var(--dp-text); font-size:13px; }.dp-section-title small { display:grid; place-items:center; min-width:21px; height:21px; padding:0 5px; border-radius:7px; color:var(--dp-muted); background:var(--dp-surface-soft); font-size:10px; }.dp-section-title--notes { margin-top:22px; }.dp-sale-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }.dp-sale-card-wrap { min-width:0; }.dp-sale-card-wrap :deep(.sale-card) { height:100%; }.dp-inline-empty { padding:15px; border:1px dashed var(--dp-border); border-radius:10px; color:var(--dp-muted); font-size:11px; text-align:center; }
 .dp-note-list { display:grid; gap:8px; }.dp-note-item { display:flex; align-items:flex-start; gap:11px; padding:12px; border:1px solid var(--dp-border); border-left:3px solid #8794a8; border-radius:11px; background:var(--dp-surface); }.dp-note-item.priority-important { border-left-color:#e39a32; }.dp-note-item.priority-urgent { border-left-color:#df4558; }.dp-note-item.is-completed { opacity:.65; }.dp-note-check { flex:0 0 25px; width:25px; height:25px; padding:0; border:0; color:var(--dp-muted); background:transparent; font-size:17px; }.dp-note-item.is-completed .dp-note-check { color:#1b9b69; }.dp-note-item__content { flex:1; min-width:0; }.dp-note-item__title { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }.dp-note-item__title strong { color:var(--dp-text); font-size:12px; }.dp-note-item p { margin:6px 0 0; color:var(--dp-muted); font-size:11px; white-space:pre-wrap; }.dp-note-item small { display:block; margin-top:6px; color:var(--dp-muted); font-size:9px; }.dp-priority { padding:3px 6px; border-radius:5px; color:#69778d; background:var(--dp-surface-soft); font-size:8px; font-weight:800; }.dp-priority.priority-important { color:#a66a13; background:#fff4df; }.dp-priority.priority-urgent { color:#c9364a; background:#ffedf0; }.dp-note-item.is-completed .dp-note-item__title strong { text-decoration:line-through; }.dp-note-item__actions { display:flex; gap:3px; }.dp-note-item__actions button { display:grid; place-items:center; width:28px; height:28px; border:0; border-radius:7px; color:var(--dp-muted); background:transparent; }.dp-note-item__actions button:hover { color:var(--dp-blue); background:var(--dp-surface-soft); }
 .dp-field { display:grid; gap:6px; margin-bottom:13px; }.dp-field > span { color:var(--dp-text); font-size:11px; font-weight:800; }.dp-field > span small { color:var(--dp-muted); font-weight:500; }.dp-field .form-control,.dp-field .form-select { min-height:43px; border-color:var(--dp-border); border-radius:9px; color:var(--dp-text); background-color:var(--dp-surface); font-size:12px; box-shadow:none; }.dp-field textarea.form-control { min-height:88px; }.dp-form-hint { display:flex; align-items:center; gap:8px; margin:4px 0 15px; padding:10px; border-radius:9px; color:var(--dp-muted); background:var(--dp-surface-soft); font-size:10px; }.dp-form-hint i { color:var(--dp-blue); }.dp-modal__footer { display:flex; justify-content:flex-end; gap:8px; padding-top:14px; border-top:1px solid var(--dp-border); }.dp-modal--sale .dp-modal__body { padding:16px; }
+.dp-loading--inline { min-height:38px; justify-content:flex-start; padding:0 12px; margin:0 0 10px; border:1px solid var(--dp-border); border-radius:10px; background:var(--dp-surface); font-size:11px; }
+.dp-inline-loading { display:flex; align-items:center; gap:9px; padding:13px; color:var(--dp-muted); font-size:11px; }
+.dp-load-more { display:flex; justify-content:center; padding:12px 0 4px; }
+.dp-agent-group__toggle { display:block; width:100%; padding:0; border:0; background:transparent; text-align:left; }
+.dp-agent-group__toggle header { display:flex; align-items:center; gap:11px; padding:15px 17px; border-bottom:1px solid var(--dp-border); }
+.dp-agent-group__toggle header > div { display:grid; gap:3px; flex:1; }
+.dp-agent-group__toggle header strong { color:var(--dp-text); font-size:13px; }
+.dp-agent-group__toggle header small { color:var(--dp-muted); font-size:10px; }
+.dp-agent-group__toggle header > i { color:var(--dp-muted); font-size:11px; }
 @media (max-width:900px) { .dp-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }.dp-sale-cards { grid-template-columns:1fr; }.dp-day { min-height:100px; padding:7px; }.dp-delivery-chip { font-size:8px; } }
 @media (max-width:640px) { .dp-header { align-items:flex-start; flex-direction:column; padding:17px; }.dp-header__actions { width:100%; }.dp-header__actions .dp-btn { flex:1; }.dp-heading h1 { font-size:21px; }.dp-summary { gap:8px; }.dp-stat { min-height:67px; padding:10px; gap:8px; }.dp-stat__icon { flex-basis:32px; width:32px; height:32px; }.dp-stat strong { font-size:17px; }.dp-stat small { font-size:9px; }.dp-toolbar { align-items:stretch; flex-direction:column; }.dp-mode-switch { justify-content:center; }.dp-mode-switch button { flex:1; }.dp-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }.dp-tabs button { justify-content:center; flex-direction:column; gap:4px; min-height:51px; padding:5px 2px; font-size:9px; }.dp-month-nav { justify-content:center; }.dp-day { min-height:78px; padding:5px 4px; }.dp-day__top { justify-content:center; margin-bottom:4px; }.dp-day__count,.dp-day__empty { display:none; }.dp-delivery-chip { padding:3px; font-size:0; text-align:center; }.dp-delivery-chip i { margin:0; font-size:9px; }.dp-more { text-align:center; font-size:8px; }.dp-day__notes { justify-content:center; gap:3px; padding-top:4px; }.dp-day__notes small { display:none; }.dp-weekdays span { padding:9px 2px; font-size:8px; }.dp-legend { gap:9px; font-size:9px; }.dp-group__heading { gap:8px; padding:12px; }.dp-group__date { min-width:0; flex-wrap:wrap; gap:5px; }.dp-group__meta { margin-left:auto; font-size:9px; }.dp-sale-row { gap:6px; }.dp-sale-row strong { font-size:10px; }.dp-status { padding:4px 5px; font-size:8px; }.dp-overlay { align-items:flex-end; padding:0; }.dp-modal { width:100%; max-height:94vh; border-radius:18px 18px 0 0; }.dp-modal__header { padding:15px 17px; }.dp-modal__body { padding:15px 17px; }.dp-modal__header h2 { font-size:16px; } }
 </style>
