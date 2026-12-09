@@ -1811,7 +1811,7 @@ class SaleController extends Controller
 
         $sales = Sale::query()
             ->where('agent_id', $agent->id)
-            ->where('status', 'planned')
+            ->whereIn('status', ['planned','pending'])
             ->whereNotNull('planned_delivery_date')
             ->whereBetween('planned_delivery_date', [$dateFrom, $dateTo])
             ->orderBy('planned_delivery_date')
