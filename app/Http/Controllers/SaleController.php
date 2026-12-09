@@ -1153,8 +1153,11 @@ class SaleController extends Controller
             $data["actual_delivery_date"] = Carbon::parse($data["actual_delivery_date"])->format('Y-m-d H:i:s');
         }
 
+        // Статус сделки в зависимости от даты доставки
         if ($isAlreadyDelivered) {
             $data["status"] = "completed";
+        } elseif (!empty($validated["planned_delivery_date"])) {
+            $data["status"] = "planned";
         }
 
         // 🔹 🔥 ГЛАВНЫЙ ФИКС: безопасная загрузка продукта
