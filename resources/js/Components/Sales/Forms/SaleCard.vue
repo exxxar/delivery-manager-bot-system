@@ -411,6 +411,11 @@ export default {
     background: currentColor;
 }
 
+.status--planned {
+    color: #06ccde;
+    background: #fff2cc;
+}
+
 .status--pending {
     color: #916000;
     background: #fff2cc;

@@ -825,6 +825,7 @@ export default {
         duplicateStatusLabel(status) {
             const labels = {
                 pending: 'Ожидание',
+                planned: 'Планируемая',
                 assigned: 'В работе',
                 delivered: 'Доставляется',
                 completed: 'Завершено',

@@ -802,6 +802,7 @@ export default {
             confirmingDeal: false,
             saleStatuses: {
                 pending: "В ожидании",
+                planned: "Планируемая",
                 assigned: "Назначено",
                 completed: "Завершено",
                 rejected: "Отклонено",
