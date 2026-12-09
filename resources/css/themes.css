@@ -6140,6 +6140,16 @@ html[data-theme="dark"] .sale-card__title {
 html[data-theme="dark"] .sale-card__description {
     color: #a9bad0;
     line-height: 1.55;
+    background: #30466b;
+}
+
+html[data-theme="dark"] .sales-page .sale-card__menu-button {
+    background: #30466b;
+    color: white;
+}
+
+html[data-theme="dark"] .form-floating>.form-select~label::after {
+    background-color: #30466b;
 }
 
 /* Детали сделки */
@@ -6563,6 +6573,245 @@ html[data-theme="dark"] .sale-drafts .drafts-banner:hover .drafts-banner__arrow 
     html[data-theme="dark"] .sale-drafts .drafts-banner,
     html[data-theme="dark"] .sale-drafts .drafts-banner__arrow {
         transition: none;
+    }
+}
+html[data-theme=dark]  .sales-page .day-header {
+    background: #1c2c41 !important;
+    border: 1px solid #263449 !important;
+    border-left: 4px solid #ffffff !important;
+    border-radius: 12px!important;
+}
+
+/* Dark theme for the trash list only. The modal-body wrapper is intentionally not styled. */
+html[data-theme="dark"] .trash-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    color: #dce6f5;
+    background: linear-gradient(135deg, #17243a 0%, #1c2d46 100%);
+    border: 1px solid rgba(148, 163, 184, .18);
+    border-radius: 14px;
+}
+
+html[data-theme="dark"] .trash-toolbar__info {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: #b8c7da;
+    font-size: .9rem;
+}
+
+html[data-theme="dark"] .trash-toolbar__info > i {
+    color: #60a5fa;
+    font-size: 1rem;
+}
+
+html[data-theme="dark"] .trash-toolbar__info strong {
+    color: #f8fafc;
+    font-weight: 700;
+}
+
+html[data-theme="dark"] .trash-toolbar__sort,
+html[data-theme="dark"] .trash-toolbar__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+html[data-theme="dark"] .trash-sort-btn,
+html[data-theme="dark"] .trash-toolbar__actions .btn,
+html[data-theme="dark"] .trash-item__actions .btn {
+    border-radius: 9px;
+    font-weight: 600;
+    transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+
+html[data-theme="dark"] .trash-sort-btn {
+    color: #cbd5e1;
+    background: #24354d;
+    border-color: #40536d;
+}
+
+html[data-theme="dark"] .trash-sort-btn:hover {
+    color: #fff;
+    background: #304763;
+    border-color: #6684a8;
+}
+
+html[data-theme="dark"] .trash-toolbar__actions .btn-outline-success {
+    color: #6ee7b7;
+    border-color: rgba(52, 211, 153, .48);
+    background: rgba(16, 185, 129, .08);
+}
+
+html[data-theme="dark"] .trash-toolbar__actions .btn-outline-success:hover {
+    color: #ecfdf5;
+    background: rgba(16, 185, 129, .2);
+    border-color: #34d399;
+}
+
+html[data-theme="dark"] .trash-toolbar__actions .btn-outline-danger {
+    color: #fda4af;
+    border-color: rgba(251, 113, 133, .45);
+    background: rgba(244, 63, 94, .08);
+}
+
+html[data-theme="dark"] .trash-toolbar__actions .btn-outline-danger:hover {
+    color: #fff1f2;
+    background: rgba(244, 63, 94, .2);
+    border-color: #fb7185;
+}
+
+html[data-theme="dark"] .trash-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+html[data-theme="dark"] .trash-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 13px 15px;
+    color: #dbe5f2;
+    background: #172337;
+    border: 1px solid #2b3b52;
+    border-radius: 12px;
+    transition: background-color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+
+html[data-theme="dark"] .trash-item:hover {
+    background: #1c2c43;
+    border-color: #405a78;
+    box-shadow: 0 7px 20px rgba(0, 0, 0, .16);
+    transform: translateY(-1px);
+}
+
+html[data-theme="dark"] .trash-item__main {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+}
+
+html[data-theme="dark"] .trash-item__main > strong {
+    color: #f1f5f9;
+    font-size: .96rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+html[data-theme="dark"] .trash-item__main > span {
+    overflow-wrap: anywhere;
+    color: #c2d0e1;
+    font-size: .9rem;
+    line-height: 1.4;
+}
+
+html[data-theme="dark"] .trash-item__main > small {
+    color: #8799b1;
+    font-size: .78rem;
+    line-height: 1.45;
+}
+
+html[data-theme="dark"] .trash-item__actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+html[data-theme="dark"] .trash-item__actions .btn-outline-primary {
+    color: #93c5fd;
+    background: rgba(59, 130, 246, .08);
+    border-color: rgba(96, 165, 250, .48);
+}
+
+html[data-theme="dark"] .trash-item__actions .btn-outline-primary:hover {
+    color: #eff6ff;
+    background: rgba(59, 130, 246, .22);
+    border-color: #60a5fa;
+}
+
+html[data-theme="dark"] .trash-item__actions .btn-outline-danger {
+    color: #fda4af;
+    background: rgba(244, 63, 94, .07);
+    border-color: rgba(251, 113, 133, .42);
+}
+
+html[data-theme="dark"] .trash-item__actions .btn-outline-danger:hover {
+    color: #fff1f2;
+    background: rgba(244, 63, 94, .2);
+    border-color: #fb7185;
+}
+
+html[data-theme="dark"] .trash-item__actions .btn:active,
+html[data-theme="dark"] .trash-toolbar__actions .btn:active,
+html[data-theme="dark"] .trash-sort-btn:active {
+    transform: translateY(1px);
+}
+
+html[data-theme="dark"] .trash-item__actions .btn:focus-visible,
+html[data-theme="dark"] .trash-toolbar__actions .btn:focus-visible,
+html[data-theme="dark"] .trash-sort-btn:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+@media (max-width: 767.98px) {
+    html[data-theme="dark"] .trash-toolbar {
+        align-items: stretch;
+        padding: 12px;
+    }
+
+    html[data-theme="dark"] .trash-toolbar__info {
+        flex: 1 1 100%;
+    }
+
+    html[data-theme="dark"] .trash-toolbar__sort,
+    html[data-theme="dark"] .trash-toolbar__actions {
+        flex: 1 1 auto;
+    }
+
+    html[data-theme="dark"] .trash-toolbar__actions .btn {
+        flex: 1 1 auto;
+    }
+
+    html[data-theme="dark"] .trash-item {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 11px;
+        padding: 12px;
+    }
+
+    html[data-theme="dark"] .trash-item__actions {
+        justify-content: flex-start;
+    }
+
+    html[data-theme="dark"] .trash-item__actions .btn {
+        flex: 1 1 auto;
+    }
+}
+
+@media (max-width: 420px) {
+    html[data-theme="dark"] .trash-toolbar__actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    html[data-theme="dark"] .trash-toolbar__actions .btn,
+    html[data-theme="dark"] .trash-item__actions .btn {
+        width: 100%;
     }
 }
 
