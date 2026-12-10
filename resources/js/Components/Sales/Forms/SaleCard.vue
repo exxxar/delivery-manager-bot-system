@@ -54,22 +54,8 @@
                     <i class="fa-solid fa-truck-fast"></i>
                 </span>
                 <span class="sale-card__detail-content">
-                    <span class="sale-card__label">Фактическая дата доставки</span>
+                    <span class="sale-card__label">{{ sale.status === 'planned' ? 'Планируемая дата доставки' : 'Фактическая дата доставки' }}</span>
                     <strong>{{ sale.actual_delivery_date || 'Не указана' }}</strong>
-                </span>
-            </div>
-
-            <div
-                v-if="sale.planned_delivery_date"
-                class="sale-card__detail"
-            >
-                <span class="sale-card__detail-icon sale-card__detail-icon--violet">
-                    <i class="fa-solid fa-calendar-check"></i>
-                </span>
-
-                            <span class="sale-card__detail-content">
-                    <span class="sale-card__label">Плановая дата доставки</span>
-                    <strong>{{ sale.planned_delivery_date }}</strong>
                 </span>
             </div>
 
@@ -641,4 +627,3 @@ export default {
     }
 }
 </style>
-

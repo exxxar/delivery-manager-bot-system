@@ -183,7 +183,7 @@ import AgentInfo from "@/Components/Agents/AgentInfo.vue";
 
         <!-- Модальное окно создания доставки -->
         <div class="modal fade sales-modal" id="newSaleModal" tabindex="-1" aria-labelledby="newSaleModalTitle" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down modal-md">
+            <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down modal-lg">
                 <div class="modal-content">
                     <div class="modal-header sales-modal__header">
                         <div class="sales-modal__title-wrap">

@@ -20,6 +20,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
 use Telegram\Bot\FileUpload\InputFile;
@@ -50,6 +51,7 @@ class SaleController extends Controller
             'date_from' => ['required', 'date'],
             'date_to' => ['required', 'date', 'after_or_equal:date_from'],
             'mode' => ['sometimes', 'in:planned,actual'],
+            'include_unfinished' => ['sometimes', 'boolean'],
             'view' => ['sometimes', 'in:summary,day,agent,legacy'],
             'date' => ['required_if:view,day', 'nullable', 'date'],
             'agent_id' => ['required_if:view,agent', 'nullable', 'integer', 'min:0'],
@@ -59,13 +61,14 @@ class SaleController extends Controller
 
         $mode = $validated['mode'] ?? 'planned';
         $view = $validated['view'] ?? 'summary';
+        $includeUnfinished = $request->boolean('include_unfinished') && $mode === 'planned';
 
         $dateFrom = Carbon::parse($validated['date_from'])->startOfDay();
         $dateTo = Carbon::parse($validated['date_to'])->endOfDay();
 
-        $dateColumn = $mode === 'actual'
-            ? 'actual_delivery_date'
-            : 'planned_delivery_date';
+        // Для обоих режимов используем единственную дату доставки.
+        // Раздел планируемых/фактических определяется только статусом.
+        $dateColumn = 'actual_delivery_date';
 
         $agent = Agent::where('user_id', $botUser->id)->first();
 
@@ -75,8 +78,10 @@ class SaleController extends Controller
 
         if ($mode === 'actual') {
             $baseQuery->where('status', 'completed');
+        } elseif ($includeUnfinished) {
+            $baseQuery->whereIn('status', ['planned', 'pending', 'assigned', 'delivered']);
         } else {
-            $baseQuery->whereNotIn('status', ['completed', 'rejected']);
+            $baseQuery->where('status', 'planned');
         }
 
         // Сохраняем прежнюю область видимости агента.
@@ -201,6 +206,29 @@ class SaleController extends Controller
             ->orderBy('delivery_date')
             ->get();
 
+        // Просрочка считается по actual_delivery_date относительно сегодняшней даты.
+        // В сводку попадают только незавершённые статусы pending / assigned / delivered.
+        $overdueByDate = collect();
+        if ($includeUnfinished && $mode === 'planned') {
+            $overdueRows = (clone $baseQuery)
+                ->whereIn('status', ['pending', 'assigned', 'delivered'])
+                ->whereDate($dateColumn, '<', now()->toDateString())
+                ->selectRaw("DATE({$dateColumn}) as delivery_date")
+                ->selectRaw("SUM(CASE WHEN DATEDIFF(?, DATE({$dateColumn})) BETWEEN 1 AND 5 THEN 1 ELSE 0 END) as warning_count", [now()->toDateString()])
+                ->selectRaw("SUM(CASE WHEN DATEDIFF(?, DATE({$dateColumn})) > 5 THEN 1 ELSE 0 END) as critical_count", [now()->toDateString()])
+                ->groupByRaw("DATE({$dateColumn})")
+                ->get();
+
+            $overdueByDate = $overdueRows->mapWithKeys(function ($row) {
+                return [
+                    $row->delivery_date => [
+                        'warning' => (int) $row->warning_count,
+                        'critical' => (int) $row->critical_count,
+                    ],
+                ];
+            });
+        }
+
         $agentRows = (clone $baseQuery)
             ->selectRaw('agent_id, COUNT(*) as count')
             ->groupBy('agent_id')
@@ -236,6 +264,7 @@ class SaleController extends Controller
             'by_date' => $byDateRows->mapWithKeys(function ($row) {
                 return [$row->delivery_date => (int) $row->count];
             }),
+            'overdue_by_date' => $overdueByDate,
             'by_agent' => $byAgent,
         ]);
     }
@@ -1112,6 +1141,10 @@ class SaleController extends Controller
 
         $data = $request->all();
 
+
+        // Старое поле оставляем в БД для совместимости, но больше не используем.
+        unset($data['planned_delivery_date']);
+
         // 🔹 Валидация обязательных полей
         $validated = $request->validate([
             'product_id' => 'required|exists:products,id',
@@ -1123,8 +1156,13 @@ class SaleController extends Controller
             'actual_delivery_date' => 'nullable|date',
             'agent_id' => 'nullable|exists:agents,id',
             'customer_id' => 'nullable|exists:customers,id',
-            'planned_delivery_date' => 'nullable|date',
+            'status' => [
+                'sometimes',
+                'string',
+                Rule::in(['pending', 'planned', 'assigned', 'delivered', 'completed', 'rejected']),
+            ],
         ]);
+
 
         // 🔹 Обработка файла
         $fileLink = "";
@@ -1153,14 +1191,19 @@ class SaleController extends Controller
             $data["actual_delivery_date"] = Carbon::parse($data["actual_delivery_date"])->format('Y-m-d H:i:s');
         }
 
-        // Статус сделки в зависимости от даты доставки
+
+
+
+        if ($validated["status"] == "planned") {
+            $data["status"] = "planned";
+        }
+
+        // Дата хранится только в actual_delivery_date.
+        // При создании с датой это планируемая доставка, если явно не отмечена завершённой.
         if ($isAlreadyDelivered) {
             $data["status"] = "completed";
         }
 
-        if (!empty($validated["planned_delivery_date"])) {
-            $data["status"] = "planned";
-        }
 
         // 🔹 🔥 ГЛАВНЫЙ ФИКС: безопасная загрузка продукта
         $product = Product::find($data["product_id"]);
@@ -1587,6 +1630,9 @@ class SaleController extends Controller
     {
         $data = $request->all();
 
+        // Поле сохранено в таблице для совместимости, но больше не участвует в обновлениях.
+        unset($data['planned_delivery_date']);
+
         $needAutomaticNaming = ($data["need_automatic_naming"] ?? false) == "true"
             || ($data["need_automatic_naming"] ?? false) === true;
         unset($data["need_automatic_naming"]);
@@ -1817,15 +1863,15 @@ class SaleController extends Controller
         $sales = Sale::query()
             ->where('agent_id', $agent->id)
             ->whereIn('status', ['planned'])
-            ->whereNotNull('planned_delivery_date')
-            ->whereBetween('planned_delivery_date', [$dateFrom, $dateTo])
-            ->orderBy('planned_delivery_date')
+            ->whereNotNull('actual_delivery_date')
+            ->whereBetween('actual_delivery_date', [$dateFrom, $dateTo])
+            ->orderBy('actual_delivery_date')
             ->orderBy('id')
             ->get([
                 'id',
                 'title',
                 'status',
-                'planned_delivery_date',
+                'actual_delivery_date',
                 'agent_id',
             ]);
 

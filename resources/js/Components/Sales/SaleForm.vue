@@ -168,58 +168,43 @@
                     <label for="status">Статус</label>
                 </div>
 
-                <!-- Режим даты доставки -->
-                <div class="delivery-mode-switch mb-3">
-                    <div class="delivery-mode-switch__heading">
-                        <span class="delivery-mode-switch__title">Тип даты доставки</span>
-                        <span class="delivery-mode-switch__hint">Выберите, какую дату указать</span>
-                    </div>
-
-                    <div class="delivery-mode-switch__options" role="group" aria-label="Тип даты доставки">
-                        <button
-                            type="button"
-                            class="delivery-mode-switch__option"
-                            :class="{ 'is-active': deliveryDateMode === 'planned' }"
-                            :aria-pressed="deliveryDateMode === 'planned'"
-                            @click="setDeliveryDateMode('planned')"
-                        >
-                            <i class="fa-regular fa-calendar"></i>
-                            <span>Планирование доставки</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            class="delivery-mode-switch__option"
-                            :class="{ 'is-active': deliveryDateMode === 'actual' }"
-                            :aria-pressed="deliveryDateMode === 'actual'"
-                            @click="setDeliveryDateMode('actual')"
-                        >
-                            <i class="fa-solid fa-truck-fast"></i>
-                            <span>Фактическая доставка</span>
-                        </button>
-                    </div>
+                <!-- Тип доставки: кнопки меняют только form.status -->
+                <div class="delivery-type-switch mb-3" role="group" aria-label="Тип доставки">
+                    <button
+                        type="button"
+                        class="btn delivery-type-switch__button"
+                        :class="{ 'is-active': form.status === 'pending' }"
+                        :aria-pressed="form.status === 'pending'"
+                        @click="setDeliveryStatus('pending')"
+                    >
+                        <i class="fa-solid fa-truck-fast me-2"></i>
+                        Фактическая доставка
+                    </button>
+                    <button
+                        type="button"
+                        class="btn delivery-type-switch__button"
+                        :class="{ 'is-active': form.status === 'planned' }"
+                        :aria-pressed="form.status === 'planned'"
+                        @click="setDeliveryStatus('planned')"
+                    >
+                        <i class="fa-regular fa-calendar-check me-2"></i>
+                        Планируемая
+                    </button>
                 </div>
 
-                <div v-if="deliveryDateMode === 'planned'" class="delivery-date-field">
-                    <CustomDatePicker
-                        v-model="form.planned_delivery_date"
-                        input-id="planned_delivery_date"
-                        label="Плановая дата доставки"
-                        placeholder="Выберите плановую дату"
-                        :required="true"
-                        class="mb-2"
-                    />
-                </div>
-
-                <div v-else class="delivery-date-field">
+                <!-- Единая дата для планируемых и фактических доставок -->
+                <div class="delivery-date-field mb-3">
                     <CustomDatePicker
                         v-model="form.actual_delivery_date"
                         input-id="actual_delivery_date"
-                        label="Фактическая дата доставки"
-                        placeholder="Выберите фактическую дату"
+                        label="Дата доставки"
+                        placeholder="Выберите дату доставки"
                         :required="true"
                         class="mb-2"
                     />
+                    <small class="text-muted">
+                        Выберите тип доставки кнопкой выше. Кнопки меняют только статус сделки.
+                    </small>
                 </div>
 
                 <template v-if="user?.role>=3">
@@ -385,10 +370,9 @@ export default {
             form: {
                 title: '',
                 description: '',
-                status: 'pending',
+                status: 'planned',
                 due_date: '',
                 actual_delivery_date: '',
-                planned_delivery_date: '',
                 sale_date: '',
                 quantity: 1,
                 total_price: 0,
@@ -407,14 +391,14 @@ export default {
             supplierName: '',
             product: null,
             supplier: null,
-            isEdit: false,
-            deliveryDateMode: 'actual'
+            isEdit: false
         }
     },
     created() {
         if (this.initialData) {
             // Существующий сценарий редактирования не меняем.
             this.form = { ...this.initialData }
+            delete this.form.planned_delivery_date
             this.form.need_automatic_naming = true
             this.form.payment_type = "" + this.form.payment_type
             this.isEdit = true
@@ -423,16 +407,11 @@ export default {
             this.supplierName = this.initialData.supplier?.name || ''
             this.supplier = this.initialData.supplier || null
             this.product = this.initialData.product || null
-            this.deliveryDateMode = this.initialData.actual_delivery_date || this.initialData.is_already_delivered
-                ? 'actual'
-                : 'planned'
         } else if (this.prefillData) {
             // Для новой сделки переносим только переданные стартовые значения.
             // isEdit остаётся false, поэтому submitForm вызовет salesStore.create().
             this.form = { ...this.form, ...this.prefillData }
-            this.deliveryDateMode = this.prefillData.actual_delivery_date || this.prefillData.is_already_delivered
-                ? 'actual'
-                : 'planned'
+            delete this.form.planned_delivery_date
         }
 
         this.updateOfflineCount();
@@ -455,10 +434,6 @@ export default {
         window.removeEventListener('offline-queue-changed', this.updateOfflineCount);
     },
     methods: {
-        setDeliveryDateMode(mode) {
-            this.deliveryDateMode = mode
-            this.form.is_already_delivered = mode === 'actual'
-        },
 
         /**
          * Восстанавливает выбранный черновик в основной форме.
@@ -483,11 +458,16 @@ export default {
             this.product_filters.supplier_id = draft.supplier_id || null
 
             this.file = null
-            this.deliveryDateMode = draft.actual_delivery_date || draft.is_already_delivered
-                ? 'actual'
-                : 'planned'
+            delete this.form.planned_delivery_date
             this.isEdit = true
             this.tab = 'main'
+        },
+
+        // Кнопки типа доставки изменяют исключительно статус сделки.
+        setDeliveryStatus(status) {
+            if (status === 'pending' || status === 'planned') {
+                this.form.status = status
+            }
         },
 
         formatPercent(value) {
@@ -622,8 +602,7 @@ export default {
             if (!this.isEdit) {
                 this.form = {
                     title: '',
-                    planned_delivery_date: '',
-                    description: '', status: 'pending',
+                    description: '', status: 'planned',
                     due_date: '', actual_delivery_date: '', sale_date: '',
                     quantity: 1, total_price: 0, agent_id: null,
                     customer_id: null, supplier_id: null, product_id: null,
@@ -636,7 +615,6 @@ export default {
                 this.supplierName = '';
                 this.supplier = null;
                 this.product = null;
-                this.deliveryDateMode = 'planned';
             }
         },
 
@@ -855,6 +833,37 @@ export default {
     background-color: #fff3d6 !important;
     color: #8b5b00 !important;
 }
+.sale-form .delivery-type-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.sale-form .delivery-type-switch__button {
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid #dce3ef;
+    border-radius: 11px;
+    background: #f8faff;
+    color: #53627a;
+    font-size: 13px;
+    font-weight: 700;
+    transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+
+.sale-form .delivery-type-switch__button:hover {
+    border-color: #9db5f1;
+    background: #eef3ff;
+    color: var(--mp-blue);
+}
+
+.sale-form .delivery-type-switch__button.is-active {
+    border-color: var(--mp-blue);
+    background: #eaf0ff;
+    color: var(--mp-blue);
+    box-shadow: inset 0 0 0 1px var(--mp-blue);
+}
+
 .sale-form .supplier-contribution-preview {
     padding: 14px 16px;
     border: 1px solid #b9e4cc;
@@ -969,135 +978,5 @@ export default {
     }
 }
 
-/* Переключатель режима доставки */
-.sale-form .delivery-mode-switch {
-    padding: 14px;
-    border: 1px solid #dce5f2;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #f7f9ff 0%, #eef3ff 100%);
-}
-
-.sale-form .delivery-mode-switch__heading {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    margin-bottom: 11px;
-}
-
-.sale-form .delivery-mode-switch__title {
-    color: #17233b;
-    font-size: 13px;
-    font-weight: 800;
-}
-
-.sale-form .delivery-mode-switch__hint {
-    color: #778399;
-    font-size: 11px;
-}
-
-.sale-form .delivery-mode-switch__options {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-}
-
-.sale-form .delivery-mode-switch__option {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 48px;
-    padding: 10px 12px;
-    color: #53627a;
-    background: #fff;
-    border: 1px solid #dce3ef;
-    border-radius: 10px;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.3;
-    text-align: center;
-    cursor: pointer;
-    transition: .2s ease;
-}
-
-.sale-form .delivery-mode-switch__option:hover {
-    color: #2457d6;
-    border-color: #9db5f5;
-    background: #f8faff;
-}
-
-.sale-form .delivery-mode-switch__option.is-active {
-    color: #fff;
-    border-color: #2457d6;
-    background: linear-gradient(135deg, #2457d6, #173b91);
-    box-shadow: 0 5px 13px rgba(36, 87, 214, .2);
-}
-
-.sale-form .delivery-mode-switch__option.is-active i {
-    color: #fff;
-}
-
-.sale-form .delivery-mode-switch__option:focus-visible {
-    outline: 3px solid rgba(36, 87, 214, .25);
-    outline-offset: 2px;
-}
-
-.sale-form .delivery-date-field {
-    animation: delivery-date-appear .18s ease-out;
-}
-
-@keyframes delivery-date-appear {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-/* Тёмная тема */
-html[data-theme="dark"] .sale-form .delivery-mode-switch {
-    background: linear-gradient(135deg, #192b43 0%, #17263b 100%);
-    border-color: #354b68;
-}
-
-html[data-theme="dark"] .sale-form .delivery-mode-switch__title {
-    color: #edf4ff;
-}
-
-html[data-theme="dark"] .sale-form .delivery-mode-switch__hint {
-    color: #9aacc4;
-}
-
-html[data-theme="dark"] .sale-form .delivery-mode-switch__option {
-    color: #bdcbe0;
-    background: #1b2b42;
-    border-color: #3a506d;
-}
-
-html[data-theme="dark"] .sale-form .delivery-mode-switch__option:hover {
-    color: #fff;
-    background: #263d5b;
-    border-color: #5b7da7;
-}
-
-html[data-theme="dark"] .sale-form .delivery-mode-switch__option.is-active {
-    color: #fff;
-    background: linear-gradient(135deg, #2563eb, #4338ca);
-    border-color: transparent;
-    box-shadow: 0 5px 15px rgba(37, 99, 235, .25);
-}
-
-@media (max-width: 575.98px) {
-    .sale-form .delivery-mode-switch {
-        padding: 12px;
-    }
-
-    .sale-form .delivery-mode-switch__options {
-        grid-template-columns: 1fr;
-    }
-
-    .sale-form .delivery-mode-switch__option {
-        justify-content: flex-start;
-        min-height: 44px;
-        text-align: left;
-    }
-}
-
 </style>
+

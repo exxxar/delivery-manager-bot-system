@@ -6,7 +6,7 @@
                 <div>
                     <div class="dp-eyebrow">Управление доставками</div>
                     <h1>Планировщик</h1>
-                    <p>Плановые доставки и ваши личные задачи в одном календаре</p>
+                    <p>Планируемые и завершённые доставки, а также ваши личные задачи</p>
                 </div>
             </div>
             <div class="dp-header__actions">
@@ -72,6 +72,12 @@
                 </button>
             </div>
 
+            <label v-if="activeView === 'calendar' && planningMode === 'planned'" class="dp-unfinished-toggle">
+                <input v-model="includeUnfinishedSales" type="checkbox">
+                <span class="dp-unfinished-toggle__box"><i class="fa-solid fa-check"></i></span>
+                <span>Отображать незавершённые сделки</span>
+            </label>
+
             <div class="dp-month-nav">
                 <button type="button" aria-label="Предыдущий месяц" @click="changeMonth(-1)"><i
                     class="fa-solid fa-chevron-left"></i></button>
@@ -99,8 +105,15 @@
                     :class="{
                             'is-outside': !day.inMonth,
                             'is-today': day.isToday,
-                            'has-items': day.salesCount || day.notes.length
+                            'has-items': day.salesCount || day.notes.length,
+                            'has-overdue-warning': day.overdueLevel === 'warning',
+                            'has-overdue-critical': day.overdueLevel === 'critical'
                         }"
+                    :title="day.overdueLevel === 'critical'
+                        ? 'Есть просроченные сделки более чем на 5 дней'
+                        : day.overdueLevel === 'warning'
+                            ? 'Есть просроченные сделки на 1–5 дней'
+                            : ''"
                     @click="openDay(day.date)"
                 >
                         <span class="dp-day__top">
@@ -111,6 +124,12 @@
                             <span class="dp-delivery-chip">
                                 <i class="fa-solid fa-truck"></i>{{ day.salesCount }} доставок · открыть
                             </span>
+                            <small v-if="day.overdueWarningCount" class="dp-overdue-hint dp-overdue-hint--warning">
+                                Просрочено 1–5 дн.: {{ day.overdueWarningCount }}
+                            </small>
+                            <small v-if="day.overdueCriticalCount" class="dp-overdue-hint dp-overdue-hint--critical">
+                                Просрочено более 5 дн.: {{ day.overdueCriticalCount }}
+                            </small>
                         </span>
                     <span v-if="day.notes.length" class="dp-day__notes">
                             <span
@@ -127,11 +146,13 @@
             </div>
             <div class="dp-legend">
                 <span><i class="dp-legend__dot dp-legend__dot--delivery"></i> {{
-                        planningMode === 'planned' ? 'Планируемая доставка' : 'Актуальная доставка'
+                        planningMode === 'planned' ? 'Планируемая доставка' : 'Фактическая доставка'
                     }}</span>
                 <span><i class="dp-legend__dot dp-legend__dot--normal"></i> Обычная заметка</span>
                 <span><i class="dp-legend__dot dp-legend__dot--important"></i> Важная</span>
                 <span><i class="dp-legend__dot dp-legend__dot--urgent"></i> Срочная</span>
+                <span v-if="includeUnfinishedSales"><i class="dp-legend__dot dp-legend__dot--overdue-warning"></i> Просрочка 1–5 дней</span>
+                <span v-if="includeUnfinishedSales"><i class="dp-legend__dot dp-legend__dot--overdue-critical"></i> Просрочка более 5 дней</span>
             </div>
         </div>
 
@@ -159,7 +180,7 @@
             </article>
             <div v-if="!dateGroups.length" class="dp-empty-state"><i class="fa-regular fa-calendar-xmark"></i><strong>Доставок
                 пока нет</strong><span>{{
-                    planningMode === 'planned' ? 'В этом месяце нет планируемых доставок.' : 'В этом месяце нет актуальных доставок.'
+                    planningMode === 'planned' ? 'В этом месяце нет сделок со статусом «Планируется».' : 'В этом месяце нет завершённых доставок.'
                 }}</span></div>
         </div>
 
@@ -204,7 +225,7 @@
             </article>
             <div v-if="!agentGroups.length" class="dp-empty-state"><i class="fa-solid fa-users"></i><strong>Нет доставок
                 по администраторам</strong><span>{{
-                    planningMode === 'planned' ? 'Добавьте плановые даты в сделки, чтобы они появились здесь.' : 'В этом периоде нет завершённых доставок с фактической датой.'
+                    planningMode === 'planned' ? 'Укажите дату доставки и установите статус «Планируется».' : 'В этом периоде нет завершённых доставок с указанной датой.'
                 }}</span></div>
         </div>
 
@@ -400,7 +421,7 @@
                         </option>
                     </select></label>
                     <div class="dp-form-hint"><i class="fa-solid fa-lock"></i> Заметку видите только вы. Она не изменит
-                        плановую дату доставки.
+                        дату доставки сделки.
                     </div>
                     <footer class="dp-modal__footer">
                         <button type="button" class="dp-btn dp-btn--light" @click="noteModalOpen = false">Отмена
@@ -465,6 +486,7 @@ export default {
             currentMonth: new Date(now.getFullYear(), now.getMonth(), 1),
             activeView: 'calendar',
             planningMode: 'planned', // planned | actual
+            includeUnfinishedSales: false,
             selectedDate: null,
             selectedDayData: null,
             selectedDayLoading: false,
@@ -490,7 +512,7 @@ export default {
             themeObserver: null,
             weekDays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
             saleStatuses: {
-                pending: 'Ожидает', planned: 'Планируется', assigned: 'Назначено',
+                pending: 'Ожидание', planned: 'Планируется', assigned: 'Взят в работу',
                 delivered: 'Доставляется', completed: 'Завершено', rejected: 'Отклонено'
             },
             noteForm: this.emptyNoteForm(),
@@ -519,12 +541,16 @@ export default {
             const today = toYmd(new Date())
             while (cursor <= this.rangeEnd) {
                 const date = toYmd(cursor)
+                const overdue = this.overdueForDate(date)
                 days.push({
                     date,
                     dayNumber: cursor.getDate(),
                     inMonth: cursor.getMonth() === this.currentMonth.getMonth(),
                     isToday: date === today,
                     salesCount: this.salesCountForDate(date),
+                    overdueWarningCount: overdue.warning,
+                    overdueCriticalCount: overdue.critical,
+                    overdueLevel: overdue.critical > 0 ? 'critical' : overdue.warning > 0 ? 'warning' : null,
                     notes: this.notesForDate(date),
                 })
                 cursor.setDate(cursor.getDate() + 1)
@@ -578,6 +604,9 @@ export default {
         planningMode() {
             if (!this.routeNavigationInProgress) this.handleScopeChange()
         },
+        includeUnfinishedSales() {
+            if (!this.routeNavigationInProgress) this.handleScopeChange()
+        },
         '$route.query.sale_id'() {
             this.openSaleFromRoute()
         }
@@ -611,7 +640,7 @@ export default {
             const saleId = Number(rawId)
             const saleDate = String(rawDate || '').slice(0, 10)
 
-            // Для перехода из напоминания нужны и ID сделки, и её плановая дата.
+            // Для перехода из напоминания нужны ID сделки и actual_delivery_date.
             if (!Number.isInteger(saleId) || saleId <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(saleDate)) {
                 console.warn('Некорректные параметры перехода к сделке:', {sale_id: rawId, sale_date: rawDate})
                 await this.loadData()
@@ -670,7 +699,7 @@ export default {
 
             try {
                 await Promise.all([
-                    this.salesStore.fetchPlanning(from, to, this.planningMode),
+                    this.salesStore.fetchPlanning(from, to, this.planningMode, this.includeUnfinishedSales),
                     this.notesStore.fetch(from, to),
                 ])
             } catch (error) {
@@ -691,6 +720,13 @@ export default {
         salesCountForDate(date) {
             return Number(this.salesStore.planningSummary?.by_date?.[date] || 0)
         },
+        overdueForDate(date) {
+            const item = this.salesStore.planningSummary?.overdue_by_date?.[date] || {}
+            return {
+                warning: Number(item.warning || 0),
+                critical: Number(item.critical || 0),
+            }
+        },
         async openDay(date) {
             this.selectedDate = date
             this.selectedDayData = null
@@ -708,7 +744,7 @@ export default {
             this.selectedDayLoading = true
             try {
                 const result = await this.salesStore.fetchPlanningDay(
-                    date, from, to, mode, page, 25
+                    date, from, to, mode, page, 25, false, this.includeUnfinishedSales
                 )
 
                 if (token !== this.selectedDayRequestToken ||
@@ -752,7 +788,7 @@ export default {
             this.selectedAgentLoading = true
             try {
                 const result = await this.salesStore.fetchPlanningAgent(
-                    agentId, from, to, mode, page, 25
+                    agentId, from, to, mode, page, 25, false, this.includeUnfinishedSales
                 )
 
                 if (token !== this.selectedAgentRequestToken ||
@@ -776,11 +812,9 @@ export default {
             if (this.planningMode === mode) return
             this.planningMode = mode
         },
-        // Дата доставки зависит от выбранного режима планировщика.
+        // Оба режима календаря группируются по одному полю.
         saleDate(sale) {
-            return this.planningMode === 'actual'
-                ? sale?.actual_delivery_date
-                : sale?.planned_delivery_date
+            return sale?.actual_delivery_date
         },
         notesForDate(date) {
             return this.notesStore.items.filter(note => String(note.note_date).slice(0, 10) === date)
@@ -896,7 +930,8 @@ export default {
         openNewSale() {
             this.editingSale = null
             this.saleFormPrefill = {
-                planned_delivery_date: this.selectedDate || toYmd(new Date()),
+                actual_delivery_date: this.selectedDate || toYmd(new Date()),
+                status: 'planned',
             }
             this.saleFormOpen = true
         },
@@ -1145,6 +1180,7 @@ export default {
 
 .dp-toolbar {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 14px;
@@ -1216,6 +1252,54 @@ export default {
 .dp-mode-switch button:not(.active):hover {
     color: var(--dp-text);
     background: var(--dp-surface-soft);
+}
+
+.dp-unfinished-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--dp-border);
+    border-radius: 10px;
+    color: var(--dp-text);
+    background: var(--dp-surface);
+    font-size: 10px;
+    font-weight: 750;
+    cursor: pointer;
+    user-select: none;
+}
+
+.dp-unfinished-toggle input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.dp-unfinished-toggle__box {
+    display: grid;
+    place-items: center;
+    flex: 0 0 17px;
+    width: 17px;
+    height: 17px;
+    border: 1px solid var(--dp-border);
+    border-radius: 5px;
+    color: transparent;
+    background: var(--dp-bg);
+    font-size: 10px;
+    transition: .15s ease;
+}
+
+.dp-unfinished-toggle input:checked + .dp-unfinished-toggle__box {
+    border-color: var(--dp-blue);
+    color: #fff;
+    background: var(--dp-blue);
+}
+
+.dp-unfinished-toggle input:focus-visible + .dp-unfinished-toggle__box {
+    outline: 3px solid rgba(36, 87, 214, .2);
 }
 
 .dp-month-nav {
@@ -1321,6 +1405,65 @@ export default {
 
 .dp-day:hover {
     background: var(--dp-surface-soft);
+}
+
+.dp-day.has-overdue-warning {
+    background: #fff8e8;
+    box-shadow: inset 0 0 0 2px #e6ad35;
+}
+
+.dp-day.has-overdue-critical {
+    background: #fff0ef;
+    box-shadow: inset 0 0 0 2px #d94b4b;
+}
+
+.dp-day.has-overdue-warning:hover {
+    background: #fff1cf;
+}
+
+.dp-day.has-overdue-critical:hover {
+    background: #ffddda;
+}
+
+.delivery-planning.is-dark .dp-day.has-overdue-warning {
+    background: rgba(230, 173, 53, .13);
+    box-shadow: inset 0 0 0 2px #c28b22;
+}
+
+.delivery-planning.is-dark .dp-day.has-overdue-critical {
+    background: rgba(217, 75, 75, .15);
+    box-shadow: inset 0 0 0 2px #c94b4b;
+}
+
+.dp-overdue-hint {
+    display: block;
+    overflow: hidden;
+    padding: 3px 5px;
+    border-radius: 5px;
+    font-size: 8px;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dp-overdue-hint--warning {
+    color: #8a5a08;
+    background: #ffedbd;
+}
+
+.dp-overdue-hint--critical {
+    color: #a12626;
+    background: #ffd9d6;
+}
+
+.delivery-planning.is-dark .dp-overdue-hint--warning {
+    color: #ffd783;
+    background: rgba(194, 139, 34, .2);
+}
+
+.delivery-planning.is-dark .dp-overdue-hint--critical {
+    color: #ffaaa5;
+    background: rgba(201, 75, 75, .2);
 }
 
 .dp-day.is-outside {
@@ -1458,6 +1601,14 @@ export default {
 
 .dp-legend__dot--urgent {
     background: #df4558;
+}
+
+.dp-legend__dot--overdue-warning {
+    background: #e6ad35;
+}
+
+.dp-legend__dot--overdue-critical {
+    background: #d94b4b;
 }
 
 .dp-groups {
@@ -2342,3 +2493,4 @@ export default {
 
 
 </style>
+

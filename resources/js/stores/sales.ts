@@ -70,7 +70,8 @@ export const useSalesStore = defineStore('sales', {
         async fetchPlanning(
             dateFrom: string,
             dateTo: string,
-            mode: 'planned' | 'actual' = 'planned'
+            mode: 'planned' | 'actual' = 'planned',
+            includeUnfinished = false
         ) {
             const requestId = ++this.planningSummaryRequestId
             this.planningLoading = true
@@ -85,7 +86,8 @@ export const useSalesStore = defineStore('sales', {
                             date_from: dateFrom,
                             date_to: dateTo,
                             mode,
-                            view: 'summary'
+                            view: 'summary',
+                            include_unfinished: includeUnfinished ? 1 : 0
                         }
                     }
                 )
@@ -122,9 +124,10 @@ export const useSalesStore = defineStore('sales', {
             mode: 'planned' | 'actual' = 'planned',
             page = 1,
             perPage = 25,
-            force = false
+            force = false,
+            includeUnfinished = false
         ) {
-            const cacheKey = `${mode}:${date}:${page}:${perPage}`
+            const cacheKey = `${mode}:${date}:${page}:${perPage}:unfinished-${includeUnfinished ? 1 : 0}`
 
             if (!force && this.planningDayCache[cacheKey]) {
                 return this.planningDayCache[cacheKey]
@@ -145,7 +148,8 @@ export const useSalesStore = defineStore('sales', {
                             mode,
                             view: 'day',
                             page,
-                            per_page: perPage
+                            per_page: perPage,
+                            include_unfinished: includeUnfinished ? 1 : 0
                         }
                     }
                 )
@@ -175,9 +179,10 @@ export const useSalesStore = defineStore('sales', {
             mode: 'planned' | 'actual' = 'planned',
             page = 1,
             perPage = 25,
-            force = false
+            force = false,
+            includeUnfinished = false
         ) {
-            const cacheKey = `${mode}:${dateFrom}:${dateTo}:${agentId}:${page}:${perPage}`
+            const cacheKey = `${mode}:${dateFrom}:${dateTo}:${agentId}:${page}:${perPage}:unfinished-${includeUnfinished ? 1 : 0}`
 
             if (!force && this.planningAgentCache[cacheKey]) {
                 return this.planningAgentCache[cacheKey]
@@ -198,7 +203,8 @@ export const useSalesStore = defineStore('sales', {
                             mode,
                             view: 'agent',
                             page,
-                            per_page: perPage
+                            per_page: perPage,
+                            include_unfinished: includeUnfinished ? 1 : 0
                         }
                     }
                 )

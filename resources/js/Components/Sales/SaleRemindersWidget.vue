@@ -60,7 +60,7 @@
                         v-for="sale in reminders"
                         :key="sale.id"
                         class="sale-reminders__item"
-                        :class="{ 'is-near': daysUntil(sale.planned_delivery_date) <= 1 }"
+                        :class="{ 'is-near': daysUntil(sale.actual_delivery_date) <= 1 }"
                         role="button"
                         tabindex="0"
                         @click="openSale(sale)"
@@ -69,15 +69,15 @@
                         :aria-label="`Открыть сделку ${sale.title || '#' + sale.id} в планировщике`"
                     >
                         <div class="sale-reminders__date">
-                            <strong>{{ formatDay(sale.planned_delivery_date) }}</strong>
-                            <small>{{ formatMonth(sale.planned_delivery_date) }}</small>
+                            <strong>{{ formatDay(sale.actual_delivery_date) }}</strong>
+                            <small>{{ formatMonth(sale.actual_delivery_date) }}</small>
                         </div>
                         <div class="sale-reminders__item-copy">
                             <strong>{{ sale.title || `Сделка #${sale.id}` }}</strong>
                             <small>Сделка #{{ sale.id }}</small>
-                            <span v-if="daysUntil(sale.planned_delivery_date) === 0" class="sale-reminders__tag is-today">Сегодня</span>
-                            <span v-else-if="daysUntil(sale.planned_delivery_date) === 1" class="sale-reminders__tag is-tomorrow">Завтра</span>
-                            <span v-else class="sale-reminders__tag">Через {{ daysUntil(sale.planned_delivery_date) }} дн.</span>
+                            <span v-if="daysUntil(sale.actual_delivery_date) === 0" class="sale-reminders__tag is-today">Сегодня</span>
+                            <span v-else-if="daysUntil(sale.actual_delivery_date) === 1" class="sale-reminders__tag is-tomorrow">Завтра</span>
+                            <span v-else class="sale-reminders__tag">Через {{ daysUntil(sale.actual_delivery_date) }} дн.</span>
                         </div>
                         <i class="fa-solid fa-chevron-right sale-reminders__item-arrow"></i>
                     </article>
@@ -106,7 +106,7 @@ const error = ref('')
 const reminders = ref([])
 
 const hasTomorrowReminder = computed(() =>
-    reminders.value.some(sale => daysUntil(sale.planned_delivery_date) <= 1)
+    reminders.value.some(sale => daysUntil(sale.actual_delivery_date) <= 1)
 )
 
 function parseLocalDate(value) {
@@ -142,7 +142,7 @@ function openSale(sale) {
         name: 'DeliveryPlanning',
         query: {
             sale_id: sale.id,
-            sale_date: String(sale.planned_delivery_date || '').slice(0, 10),
+            sale_date: String(sale.actual_delivery_date || '').slice(0, 10),
         },
     })
 }

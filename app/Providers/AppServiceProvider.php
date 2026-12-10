@@ -26,8 +26,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Sale::observe(SaleObserver::class);
-        //
+
         Inertia::share('appVersion', env('APP_VERSION', '1.0.0'));
         Inertia::share('forceUpdate', env('APP_FORCE_UPDATE', false));
     }
