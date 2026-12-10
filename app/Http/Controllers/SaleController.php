@@ -37,6 +37,141 @@ class SaleController extends Controller
      * view=agent   — постраничный список сделок выбранного администратора;
      * view=legacy  — прежний формат ответа для обратной совместимости.
      */
+    /**
+     * Отдельный календарь продаж одного администратора.
+     * Не меняет общую сводку планировщика и не смешивает данные других администраторов.
+     */
+    public function planningAgentCalendar(Request $request)
+    {
+        $botUser = $request->botUser;
+        if (!$botUser) {
+            return response()->json(['message' => 'Пользователь не авторизован'], 401);
+        }
+
+        $validated = $request->validate([
+            'agent_id' => ['required', 'integer', 'min:0'],
+            'date_from' => ['required', 'date'],
+            'date_to' => ['required', 'date', 'after_or_equal:date_from'],
+            'mode' => ['sometimes', 'in:planned,actual'],
+            'view' => ['sometimes', 'in:summary,day'],
+            'date' => ['required_if:view,day', 'nullable', 'date'],
+            'include_unfinished' => ['sometimes', 'boolean'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $agentId = (int) $validated['agent_id'];
+        $mode = $validated['mode'] ?? 'planned';
+        $view = $validated['view'] ?? 'summary';
+        $includeUnfinished = $request->boolean('include_unfinished') && $mode === 'planned';
+        $dateFrom = Carbon::parse($validated['date_from'])->startOfDay();
+        $dateTo = Carbon::parse($validated['date_to'])->endOfDay();
+        $dateColumn = 'actual_delivery_date';
+
+        $query = Sale::query()
+            ->whereNotNull($dateColumn)
+            ->whereBetween($dateColumn, [$dateFrom, $dateTo]);
+
+        if ($mode === 'actual') {
+            $query->where('status', 'completed');
+        } elseif ($includeUnfinished) {
+            $query->whereIn('status', ['planned', 'pending', 'assigned', 'delivered']);
+        } else {
+            $query->where('status', 'planned');
+        }
+
+        if ($agentId === 0) {
+            $query->whereNull('agent_id');
+        } else {
+            $query->where('agent_id', $agentId);
+        }
+
+        // Для роли агента сохраняем прежнее ограничение видимости: нельзя запросить
+        // календарь чужого администратора, даже если известен его ID.
+        if ($botUser->role == RoleEnum::AGENT->value) {
+            $ownAgentId = Agent::where('user_id', $botUser->id)->value('id');
+            $query->where(function ($q) use ($botUser, $ownAgentId, $agentId) {
+                if (!$ownAgentId) {
+                    $q->where('created_by_id', $botUser->id);
+                } else {
+                    $q->where(function ($own) use ($ownAgentId, $botUser) {
+                        $own->where('agent_id', $ownAgentId)
+                            ->orWhere('created_by_id', $botUser->id);
+                    });
+                }
+                if ($agentId !== 0 && $ownAgentId && $agentId !== (int) $ownAgentId) {
+                    $q->whereRaw('1 = 0');
+                }
+                if ($agentId === 0 && $ownAgentId) {
+                    $q->whereRaw('1 = 0');
+                }
+            });
+        }
+
+        if ($view === 'day') {
+            $day = Carbon::parse($validated['date'])->toDateString();
+            $sales = (clone $query)
+                ->with(['product', 'agent', 'customer', 'supplier', 'creator', 'category'])
+                ->withCount('comments')
+                ->whereDate($dateColumn, $day)
+                ->orderBy($dateColumn)
+                ->orderBy('id')
+                ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
+
+            return response()->json(array_merge($sales->toArray(), [
+                'mode' => $mode,
+                'agent_id' => $agentId,
+                'date' => $day,
+                'date_field' => $dateColumn,
+            ]));
+        }
+
+        $byDate = (clone $query)
+            ->selectRaw("DATE({$dateColumn}) as delivery_date, COUNT(*) as count")
+            ->groupByRaw("DATE({$dateColumn})")
+            ->orderBy('delivery_date')
+            ->get()
+            ->mapWithKeys(fn ($row) => [$row->delivery_date => (int) $row->count]);
+
+        $overdueByDate = collect();
+        if ($includeUnfinished) {
+            $overdueRows = (clone $query)
+                ->whereIn('status', ['pending', 'assigned', 'delivered'])
+                ->whereDate($dateColumn, '<', now()->toDateString())
+                ->selectRaw("DATE({$dateColumn}) as delivery_date")
+                ->selectRaw("SUM(CASE WHEN DATEDIFF(?, DATE({$dateColumn})) BETWEEN 1 AND 5 THEN 1 ELSE 0 END) as warning_count", [now()->toDateString()])
+                ->selectRaw("SUM(CASE WHEN DATEDIFF(?, DATE({$dateColumn})) > 5 THEN 1 ELSE 0 END) as critical_count", [now()->toDateString()])
+                ->groupByRaw("DATE({$dateColumn})")
+                ->get();
+
+            $overdueByDate = $overdueRows->mapWithKeys(fn ($row) => [
+                $row->delivery_date => [
+                    'warning' => (int) $row->warning_count,
+                    'critical' => (int) $row->critical_count,
+                ],
+            ]);
+        }
+
+        return response()->json([
+            'mode' => $mode,
+            'agent_id' => $agentId,
+            'date_field' => $dateColumn,
+            'date_from' => $dateFrom->toDateString(),
+            'date_to' => $dateTo->toDateString(),
+            'total' => (clone $query)->count(),
+            'by_date' => $byDate,
+            'overdue_by_date' => $overdueByDate,
+        ]);
+    }
+
+    /**
+     * Планировщик доставок.
+     *
+     * view=summary — лёгкая месячная сводка без загрузки моделей сделок;
+     * view=day     — постраничный список сделок за выбранную дату;
+     * view=agent   — постраничный список сделок выбранного администратора;
+     * view=legacy  — прежний формат ответа для обратной совместимости.
+     */
     public function planning(Request $request)
     {
         $botUser = $request->botUser;
@@ -989,6 +1124,7 @@ class SaleController extends Controller
             ->findOrFail($id);
 
         $sale->verified_at = Carbon::now();
+        $sale->status = 'completed';
         $sale->save();
 
         $agent = Agent::query()
@@ -1011,6 +1147,9 @@ class SaleController extends Controller
             ->with(["user"])
             ->where("id", $sale->agent_id)
             ->first();
+
+        $sale->status = "pending";
+        $sale->save();
 
         UserLog::log(
             "❌ Старший администратор выявил ошибку в вашей заявке №$sale->id ($sale->total_price руб.)",
@@ -1193,12 +1332,6 @@ class SaleController extends Controller
             $data["actual_delivery_date"] = Carbon::parse($data["actual_delivery_date"])->format('Y-m-d H:i:s');
         }
 
-
-
-
-        if ($validated["status"] == "planned") {
-            $data["status"] = "planned";
-        }
 
         // Дата хранится только в actual_delivery_date.
         // При создании с датой это планируемая доставка, если явно не отмечена завершённой.
@@ -1834,9 +1967,8 @@ class SaleController extends Controller
     }
 
     /**
-     * Напоминания о запланированных сделках текущего агента.
-     * Возвращаем только сделки, назначенные Agent, связанному с текущим пользователем.
-     * Это не позволяет показывать пользователю сделки других администраторов.
+     * Напоминания: сделки текущего агента и личные заметки текущего пользователя.
+     * Сделки ограничены Agent текущего пользователя, заметки — user_id текущего пользователя.
      */
     public function upcomingReminders(Request $request)
     {
@@ -1846,21 +1978,39 @@ class SaleController extends Controller
             return response()->json(['message' => 'Пользователь не авторизован'], 401);
         }
 
+        $dateFrom = now()->startOfDay();
+        $dateTo = $dateFrom->copy()->addDays(30)->endOfDay();
+
+        // Личные заметки всегда доступны пользователю, даже если у него нет Agent.
+        $notes = PersonalCalendarNote::query()
+            ->where('user_id', $botUser->id)
+            ->whereBetween('note_date', [$dateFrom->toDateString(), $dateTo->toDateString()])
+            ->orderBy('note_date')
+            ->orderBy('id')
+            ->get([
+                'id',
+                'sale_id',
+                'note_date',
+                'title',
+                'body',
+                'priority',
+                'is_completed',
+            ]);
+
         $agent = Agent::where('user_id', $botUser->id)->first();
 
-        // Если у роли нет собственной записи Agent, чужие/общие сделки не показываем.
+        // Без Agent не показываем сделки, но личные заметки всё равно возвращаем.
         if (!$agent) {
             return response()->json([
                 'agent_id' => null,
-                'date_from' => now()->toDateString(),
-                'date_to' => now()->addDays(30)->toDateString(),
+                'date_from' => $dateFrom->toDateString(),
+                'date_to' => $dateTo->toDateString(),
                 'count' => 0,
+                'notes_count' => $notes->count(),
                 'sales' => [],
+                'notes' => $notes,
             ]);
         }
-
-        $dateFrom = now()->startOfDay();
-        $dateTo = now()->addDays(30)->endOfDay();
 
         $sales = Sale::query()
             ->where('agent_id', $agent->id)
@@ -1882,7 +2032,9 @@ class SaleController extends Controller
             'date_from' => $dateFrom->toDateString(),
             'date_to' => $dateTo->toDateString(),
             'count' => $sales->count(),
+            'notes_count' => $notes->count(),
             'sales' => $sales,
+            'notes' => $notes,
         ]);
     }
 }

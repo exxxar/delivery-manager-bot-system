@@ -77,7 +77,7 @@ export const useSalesStore = defineStore('sales', {
             this.planningLoading = true
 
             try {
-                const { data } = await makeAxiosFactory(
+                const {data} = await makeAxiosFactory(
                     '/sales/planning',
                     'GET',
                     {},
@@ -136,7 +136,7 @@ export const useSalesStore = defineStore('sales', {
             this.planningDayLoading[cacheKey] = true
 
             try {
-                const { data } = await makeAxiosFactory(
+                const {data} = await makeAxiosFactory(
                     '/sales/planning',
                     'GET',
                     {},
@@ -191,7 +191,7 @@ export const useSalesStore = defineStore('sales', {
             this.planningAgentLoading[cacheKey] = true
 
             try {
-                const { data } = await makeAxiosFactory(
+                const {data} = await makeAxiosFactory(
                     '/sales/planning',
                     'GET',
                     {},
@@ -219,6 +219,39 @@ export const useSalesStore = defineStore('sales', {
             }
         },
 
+
+        async fetchPlanningAgentCalendar(
+            agentId: number,
+            dateFrom: string,
+            dateTo: string,
+            mode: 'planned' | 'actual' = 'planned',
+            view: 'summary' | 'day' = 'summary',
+            date: string | null = null,
+            page = 1,
+            perPage = 25,
+            includeUnfinished = false
+        ) {
+            const {data} = await makeAxiosFactory(
+                '/sales/planning/agent-calendar',
+                'GET',
+                {},
+                {
+                    params: {
+                        agent_id: agentId,
+                        date_from: dateFrom,
+                        date_to: dateTo,
+                        mode,
+                        view,
+                        date: date || undefined,
+                        page,
+                        per_page: perPage,
+                        include_unfinished: includeUnfinished ? 1 : 0,
+                    }
+                }
+            )
+            return data
+        },
+
         clearPlanningCache() {
             this.planningDayCache = {}
             this.planningAgentCache = {}
@@ -236,7 +269,7 @@ export const useSalesStore = defineStore('sales', {
                     params.append('month', month)
                 }
 
-                const { data } = await makeAxiosFactory(
+                const {data} = await makeAxiosFactory(
                     `/supplier/my-deliveries?${params.toString()}`,
                     'GET'
                 )
@@ -287,7 +320,7 @@ export const useSalesStore = defineStore('sales', {
                     params.append('date_to', filters.date_to)
                 }
 
-                const { data } = await makeAxiosFactory('/sales/incomplete', 'GET', {}, { params })
+                const {data} = await makeAxiosFactory('/sales/incomplete', 'GET', {}, {params})
 
                 this.incompleteItems = data.data
 
@@ -322,7 +355,7 @@ export const useSalesStore = defineStore('sales', {
 
             this.loading = true
             try {
-                const { data } = await makeAxiosFactory('/sales/bulk-delete', 'POST',{ ids })
+                const {data} = await makeAxiosFactory('/sales/bulk-delete', 'POST', {ids})
 
                 // Удаляем из всех локальных списков
                 this.items = this.items.filter((item: any) => !ids.includes(item.id))
@@ -363,7 +396,7 @@ export const useSalesStore = defineStore('sales', {
                     })
                 }
 
-                const { data } = await makeAxiosFactory(`/sales?${params.toString()}`, 'GET')
+                const {data} = await makeAxiosFactory(`/sales?${params.toString()}`, 'GET')
 
                 this.groupedMonth = data
                 this.pagination = data.pagination
@@ -379,7 +412,7 @@ export const useSalesStore = defineStore('sales', {
                 this.loading = false
             }
         },
-        async fetchNotVerified(payload = {size:50, page: 1, date_from: null, date_to: null, agent_id:null}) {
+        async fetchNotVerified(payload = {size: 50, page: 1, date_from: null, date_to: null, agent_id: null}) {
             this.loading = true
             this.error = null
 
@@ -388,7 +421,7 @@ export const useSalesStore = defineStore('sales', {
 
 
             try {
-                const {data} = await makeAxiosFactory(`${path}/not-verified?page=${page}&size=${size}`, 'POST',payload)
+                const {data} = await makeAxiosFactory(`${path}/not-verified?page=${page}&size=${size}`, 'POST', payload)
 
                 this.not_verified_items = [...this.not_verified_items, ...data.data]
                 delete data.data
