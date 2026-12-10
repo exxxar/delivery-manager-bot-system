@@ -10,6 +10,7 @@ use App\Facades\UserLog;
 use App\Http\Requests\SaleStoreRequest;
 use App\Http\Requests\SaleUpdateRequest;
 use App\Models\Agent;
+use App\Models\PersonalCalendarNote;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Supplier;
