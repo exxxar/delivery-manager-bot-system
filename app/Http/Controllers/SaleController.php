@@ -399,6 +399,7 @@ class SaleController extends Controller
                 $dateTo,
             ])
             ->whereNotNull('total_price')
+            ->where("status","!=","planned")
             ->groupBy(
                 'agent_id',
                 'supplier_id',
@@ -432,6 +433,7 @@ class SaleController extends Controller
                 ->where('agent_id', $group->agent_id)
                 ->where('supplier_id', $group->supplier_id)
                 ->where('total_price', $group->getRawOriginal('total_price'))
+                ->where("status","!=","planned")
                 ->whereDate('actual_delivery_date', $group->delivery_date)
                 ->whereBetween('actual_delivery_date', [
                     $dateFrom,
