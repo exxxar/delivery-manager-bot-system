@@ -113,7 +113,7 @@
                                 @click="openNote(note)"
                                 @keydown.enter.prevent="openNote(note)"
                                 @keydown.space.prevent="openNote(note)"
-                                :aria-label="`Открыть заметку ${note.title || '#' + note.id} в планировщике`"
+                                :aria-label="`Просмотреть заметку ${note.title || '#' + note.id}`"
                             >
                                 <div class="sale-reminders__date sale-reminders__date--note">
                                     <strong>{{ formatDay(note.note_date) }}</strong>
@@ -135,7 +135,7 @@
                                         <span v-else class="sale-reminders__tag">Просрочено</span>
                                     </span>
                                 </div>
-                                <i class="fa-solid fa-chevron-right sale-reminders__item-arrow"></i>
+                                <i class="fa-regular fa-eye sale-reminders__item-arrow"></i>
                             </article>
                         </div>
                     </section>
@@ -148,6 +148,76 @@
                     </button>
                 </footer>
             </section>
+        </Transition>
+
+        <!-- Модальное окно просмотра заметки: только чтение -->
+        <Transition name="note-view">
+            <div
+                v-if="selectedNote"
+                class="sale-reminders__modal-backdrop"
+                @click.self="closeNote"
+            >
+                <section
+                    class="sale-reminders__modal"
+                    role="dialog"
+                    aria-modal="true"
+                    :aria-label="selectedNote.title || 'Просмотр заметки'"
+                >
+                    <header class="sale-reminders__modal-header">
+                        <div class="sale-reminders__modal-heading">
+                            <span class="sale-reminders__modal-icon">
+                                <i class="fa-regular fa-note-sticky"></i>
+                            </span>
+                            <div>
+                                <strong>Личная заметка</strong>
+                                <small>{{ formatFullDate(selectedNote.note_date) }}</small>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            class="sale-reminders__modal-close"
+                            aria-label="Закрыть"
+                            @click="closeNote"
+                        >
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </header>
+
+                    <div class="sale-reminders__modal-content">
+                        <h3>{{ selectedNote.title || `Заметка #${selectedNote.id}` }}</h3>
+                        <div class="sale-reminders__modal-meta">
+                            <span
+                                class="sale-reminders__priority"
+                                :class="`priority-${selectedNote.priority || 'normal'}`"
+                            >
+                                {{ priorityLabel(selectedNote.priority) }}
+                            </span>
+                            <span
+                                v-if="selectedNote.is_completed"
+                                class="sale-reminders__completed"
+                            >
+                                <i class="fa-solid fa-check"></i> Выполнено
+                            </span>
+                            <span v-else class="sale-reminders__modal-pending">
+                                <i class="fa-regular fa-clock"></i> Не выполнено
+                            </span>
+                        </div>
+
+                        <div class="sale-reminders__modal-body">
+                            {{ selectedNote.body || 'Текст заметки не указан.' }}
+                        </div>
+
+                        <div v-if="selectedNote.sale_id" class="sale-reminders__modal-related">
+                            <i class="fa-solid fa-link"></i>
+                            Связанная сделка #{{ selectedNote.sale_id }}
+                        </div>
+                    </div>
+
+                    <footer class="sale-reminders__modal-footer">
+                        <button type="button" @click="closeNote">Закрыть</button>
+                    </footer>
+                </section>
+            </div>
         </Transition>
     </div>
 </template>
@@ -163,6 +233,7 @@ const loading = ref(false)
 const error = ref('')
 const reminders = ref([])
 const notes = ref([])
+const selectedNote = ref(null)
 
 const totalReminderCount = computed(() => reminders.value.length + notes.value.length)
 
@@ -218,14 +289,21 @@ function openSale(sale) {
 }
 
 function openNote(note) {
+    // Открываем заметку только для просмотра, без перехода в планировщик.
+    selectedNote.value = note
     isOpen.value = false
-    router.push({
-        name: 'DeliveryPlanning',
-        query: {
-            note_id: note.id,
-            note_date: String(note.note_date || '').slice(0, 10),
-        },
-    })
+}
+
+function closeNote() {
+    selectedNote.value = null
+}
+
+function formatFullDate(value) {
+    return parseLocalDate(value)?.toLocaleDateString('ru-RU', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    }) || 'Дата не указана'
 }
 
 async function fetchReminders() {
@@ -334,4 +412,130 @@ onMounted(fetchReminders)
 }
 
 @media (prefers-reduced-motion: reduce) { .sale-reminders__launcher.is-urgent { animation: none; } *,*::before,*::after { transition-duration: .01ms !important; } }
+
+
+/* Просмотр заметки — модальное окно только для чтения */
+.sale-reminders__modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(12, 20, 36, .58);
+    backdrop-filter: blur(4px);
+}
+.sale-reminders__modal {
+    width: min(480px, 100%);
+    max-height: min(620px, calc(100vh - 40px));
+    overflow: auto;
+    border: 1px solid #e5e9f2;
+    border-radius: 20px;
+    color: #17233b;
+    background: #fff;
+    box-shadow: 0 24px 80px rgba(8, 18, 38, .28);
+}
+.sale-reminders__modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 20px;
+    border-bottom: 1px solid #edf0f5;
+}
+.sale-reminders__modal-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.sale-reminders__modal-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    color: #7651bd;
+    background: #f1eaff;
+    font-size: 17px;
+}
+.sale-reminders__modal-heading div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.sale-reminders__modal-heading strong { font-size: 14px; }
+.sale-reminders__modal-heading small { color: #8792a5; font-size: 11px; }
+.sale-reminders__modal-close {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 10px;
+    color: #64748b;
+    background: #f1f3f7;
+}
+.sale-reminders__modal-content { padding: 22px 20px; }
+.sale-reminders__modal-content h3 {
+    margin: 0 0 13px;
+    color: #17233b;
+    font-size: 19px;
+    font-weight: 750;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.sale-reminders__modal-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+.sale-reminders__modal-pending { color: #8993a3; font-size: 10px; font-weight: 700; }
+.sale-reminders__modal-body {
+    min-height: 64px;
+    color: #46536a;
+    font-size: 13px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.sale-reminders__modal-related {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #edf0f5;
+    color: #718096;
+    font-size: 11px;
+}
+.sale-reminders__modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 20px 18px;
+}
+.sale-reminders__modal-footer button {
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 10px;
+    color: #fff;
+    background: #2457d6;
+    font-size: 12px;
+    font-weight: 700;
+}
+.note-view-enter-active,.note-view-leave-active { transition: opacity .18s ease; }
+.note-view-enter-active .sale-reminders__modal,
+.note-view-leave-active .sale-reminders__modal { transition: transform .18s ease; }
+.note-view-enter-from,.note-view-leave-to { opacity: 0; }
+.note-view-enter-from .sale-reminders__modal,
+.note-view-leave-to .sale-reminders__modal { transform: translateY(8px) scale(.98); }
+@media (prefers-color-scheme: dark) {
+    .sale-reminders__modal { border-color: #303b50; color: #e7edf7; background: #172033; }
+    .sale-reminders__modal-header,.sale-reminders__modal-related { border-color: #303b50; }
+    .sale-reminders__modal-content h3 { color: #e7edf7; }
+    .sale-reminders__modal-body { color: #c1ccdc; }
+    .sale-reminders__modal-close { color: #dce5f3; background: #303b50; }
+}
+
 </style>
