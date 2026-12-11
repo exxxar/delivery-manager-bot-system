@@ -1,4 +1,3 @@
-
 <template>
     <section class="delivery-planning" :class="{ 'is-dark': isDark }">
         <header class="dp-header">
@@ -94,6 +93,13 @@
 
         <!-- МЕСЯЧНЫЙ КАЛЕНДАРЬ -->
         <div v-if="activeView === 'calendar'" class="dp-calendar">
+            <div v-if="activeCalendarAgentId !== null" class="dp-agent-calendar-filter">
+                <div><i class="fa-solid fa-filter"></i> На календаре только продажи: <strong>{{
+                        activeCalendarAgentName
+                    }}</strong><small v-if="agentCalendarLoading"> · обновляем…</small></div>
+                <button type="button" @click="clearAgentCalendarFilter"><i class="fa-solid fa-xmark"></i> Показать всех
+                </button>
+            </div>
             <div class="dp-weekdays">
                 <span v-for="day in weekDays" :key="day">{{ day }}</span>
             </div>
@@ -189,14 +195,27 @@
         <!-- ГРУППИРОВКА ПО АДМИНИСТРАТОРАМ -->
         <div v-else class="dp-groups">
             <article v-for="agent in agentGroups" :key="agent.agent_id ?? 'without-agent'" class="dp-agent-group">
-                <button type="button" class="dp-agent-group__toggle" @click="openAgent(agent)">
-                    <header>
-                        <span class="dp-agent-avatar"><i class="fa-solid fa-user"></i></span>
-                        <div><strong>{{ agent.agent_name }}</strong><small>{{ agent.count }} доставок</small></div>
-                        <i class="fa-solid"
-                           :class="selectedAgentId === (agent.agent_id ?? 0) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
-                    </header>
-                </button>
+                <div class="dp-agent-group__heading-row">
+                    <button type="button" class="dp-agent-group__toggle" @click="openAgent(agent)">
+                        <header>
+                            <span class="dp-agent-avatar"><i class="fa-solid fa-user"></i></span>
+                            <div><strong>{{ agent.agent_name }}</strong><small>{{ agent.count }} доставок</small></div>
+                            <i class="fa-solid"
+                               :class="selectedAgentId === (agent.agent_id ?? 0) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                        </header>
+                    </button>
+                    <button
+                        type="button"
+                        class="dp-btn dp-btn--calendar-agent"
+                        :class="{ active: activeCalendarAgentId === (agent.agent_id ?? 0) }"
+                        @click.stop="showAgentOnCalendar(agent)"
+                    >
+                        <i class="fa-regular fa-calendar-check"></i>
+                        {{
+                            activeCalendarAgentId === (agent.agent_id ?? 0) ? 'Уже на календаре' : 'Отобразить на календаре'
+                        }}
+                    </button>
+                </div>
                 <div v-if="selectedAgentId === (agent.agent_id ?? 0)" class="dp-agent-group__sales">
                     <div v-if="selectedAgentLoading" class="dp-inline-loading"><span class="dp-spinner"></span>
                         Загружаем сделки…
@@ -379,7 +398,8 @@
                     </div>
                     <footer class="dp-modal__footer">
                         <button type="button" class="dp-btn dp-btn--light"
-                                :disabled="deletingSale" @click="cancelSaleDelete">Отмена</button>
+                                :disabled="deletingSale" @click="cancelSaleDelete">Отмена
+                        </button>
                         <button type="button" class="dp-btn dp-btn--danger"
                                 :disabled="deletingSale" @click="confirmSaleDelete">
                             <i :class="deletingSale ? 'fa-solid fa-spinner fa-spin' : 'fa-regular fa-trash-can'"></i>
@@ -497,6 +517,11 @@ export default {
             selectedAgentData: null,
             selectedAgentLoading: false,
             selectedAgentRequestToken: 0,
+            activeCalendarAgentId: null,
+            activeCalendarAgentName: '',
+            agentCalendarSummary: null,
+            agentCalendarLoading: false,
+            agentCalendarRequestToken: 0,
             loadToken: 0,
             selectedSaleId: null,
             saleCardModalOpen: false,
@@ -566,8 +591,13 @@ export default {
         selectedAgentSales() {
             return this.selectedAgentData?.data || []
         },
+        calendarSummary() {
+            return this.activeCalendarAgentId !== null
+                ? (this.agentCalendarSummary || {total: 0, by_date: {}, overdue_by_date: {}})
+                : (this.salesStore.planningSummary || {total: 0, by_date: {}, overdue_by_date: {}})
+        },
         planningTotal() {
-            return Number(this.salesStore.planningSummary?.total || 0)
+            return Number(this.calendarSummary?.total || 0)
         },
         selectedDayNotes() {
             return this.selectedDate ? this.notesForDate(this.selectedDate) : []
@@ -580,7 +610,7 @@ export default {
         },
         dateGroups() {
             const groups = new Map()
-            const summary = this.salesStore.planningSummary?.by_date || {}
+            const summary = this.calendarSummary?.by_date || {}
             Object.entries(summary).forEach(([date, count]) => {
                 groups.set(date, Number(count || 0))
             })
@@ -612,6 +642,9 @@ export default {
         },
         '$route.query.sale_id'() {
             this.openSaleFromRoute()
+        },
+        '$route.query.note_id'() {
+            this.openSaleFromRoute()
         }
     },
     mounted() {
@@ -630,6 +663,13 @@ export default {
             return {id: null, note_date: toYmd(new Date()), title: '', body: '', priority: 'normal', sale_id: null}
         },
         async openSaleFromRoute() {
+            // Переход из напоминания к личной заметке.
+            const rawNoteId = this.$route?.query?.note_id
+            if (rawNoteId) {
+                await this.openNoteFromRoute()
+                return
+            }
+
             const rawId = this.$route?.query?.sale_id
             const rawDate = this.$route?.query?.sale_date
 
@@ -691,6 +731,42 @@ export default {
             const targetElement = this.$el.querySelector(`[data-sale-id="${saleId}"]`)
             targetElement?.scrollIntoView?.({behavior: 'smooth', block: 'center'})
         },
+        async openNoteFromRoute() {
+            const rawId = this.$route?.query?.note_id
+            const rawDate = String(this.$route?.query?.note_date || '').slice(0, 10)
+            const noteId = Number(rawId)
+
+            if (!Number.isInteger(noteId) || noteId <= 0 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(rawDate)) {
+                console.warn('Некорректные параметры перехода к заметке:', {
+                    note_id: rawId,
+                    note_date: rawDate,
+                })
+                await this.loadData()
+                return
+            }
+
+            const targetDate = parseYmd(rawDate)
+            const targetMonth = new Date(targetDate.getFullYear(), targetDate.getMonth(), 1)
+
+            this.routeNavigationInProgress = true
+            if (targetMonth.getTime() !== this.currentMonth.getTime()) {
+                this.currentMonth = targetMonth
+            }
+            this.activeView = 'calendar'
+            await this.$nextTick()
+            this.routeNavigationInProgress = false
+
+            // Загружаем заметки месяца, затем открываем нужный день и саму заметку.
+            await this.loadData()
+            await this.openDay(rawDate)
+
+            const note = this.notesStore.items.find(item => Number(item.id) === noteId)
+            if (note) {
+                this.editNote(note)
+            } else {
+                console.warn(`Заметка #${noteId} не найдена за ${rawDate}`)
+            }
+        },
         closeSaleCardModal() {
             this.saleCardModalOpen = false
             this.focusedSale = null
@@ -705,6 +781,11 @@ export default {
                     this.salesStore.fetchPlanning(from, to, this.planningMode, this.includeUnfinishedSales),
                     this.notesStore.fetch(from, to),
                 ])
+                if (this.activeCalendarAgentId !== null) {
+                    await this.loadAgentCalendarSummary()
+                } else {
+                    this.agentCalendarSummary = null
+                }
             } catch (error) {
                 console.error('Не удалось обновить планировщик:', error)
             }
@@ -721,10 +802,10 @@ export default {
             this.loadData()
         },
         salesCountForDate(date) {
-            return Number(this.salesStore.planningSummary?.by_date?.[date] || 0)
+            return Number(this.calendarSummary?.by_date?.[date] || 0)
         },
         overdueForDate(date) {
-            const item = this.salesStore.planningSummary?.overdue_by_date?.[date] || {}
+            const item = this.calendarSummary?.overdue_by_date?.[date] || {}
             return {
                 warning: Number(item.warning || 0),
                 critical: Number(item.critical || 0),
@@ -746,9 +827,13 @@ export default {
 
             this.selectedDayLoading = true
             try {
-                const result = await this.salesStore.fetchPlanningDay(
-                    date, from, to, mode, page, 25, false, this.includeUnfinishedSales
-                )
+                const result = this.activeCalendarAgentId !== null
+                    ? await this.salesStore.fetchPlanningAgentCalendar(
+                        this.activeCalendarAgentId, from, to, mode, 'day', date, page, 25, this.includeUnfinishedSales
+                    )
+                    : await this.salesStore.fetchPlanningDay(
+                        date, from, to, mode, page, 25, false, this.includeUnfinishedSales
+                    )
 
                 if (token !== this.selectedDayRequestToken ||
                     date !== this.selectedDate ||
@@ -765,6 +850,55 @@ export default {
                 if (token === this.selectedDayRequestToken) {
                     this.selectedDayLoading = false
                 }
+            }
+        },
+        async showAgentOnCalendar(agent) {
+            const agentId = Number(agent.agent_id ?? 0)
+            if (this.activeCalendarAgentId === agentId) {
+                this.clearAgentCalendarFilter()
+                return
+            }
+
+            this.activeCalendarAgentId = agentId
+            this.activeCalendarAgentName = agent.agent_name || 'Без администратора'
+            this.activeView = 'calendar'
+            this.selectedDate = null
+            this.selectedDayData = null
+            this.agentCalendarSummary = null
+            await this.loadAgentCalendarSummary()
+        },
+        async clearAgentCalendarFilter() {
+            this.activeCalendarAgentId = null
+            this.activeCalendarAgentName = ''
+            this.agentCalendarSummary = null
+            this.selectedDate = null
+            this.selectedDayData = null
+            await this.loadData()
+        },
+        async loadAgentCalendarSummary() {
+            if (this.activeCalendarAgentId === null) return
+
+            const token = ++this.agentCalendarRequestToken
+            const from = toYmd(this.rangeStart)
+            const to = toYmd(this.rangeEnd)
+            this.agentCalendarLoading = true
+            try {
+                const result = await this.salesStore.fetchPlanningAgentCalendar(
+                    this.activeCalendarAgentId, from, to, this.planningMode, 'summary', null, 1, 25,
+                    this.includeUnfinishedSales
+                )
+                if (token === this.agentCalendarRequestToken && this.activeCalendarAgentId !== null) {
+                    this.agentCalendarSummary = result
+                }
+            } catch (error) {
+                console.error('Не удалось загрузить календарь администратора:', error)
+                if (token === this.agentCalendarRequestToken) this.agentCalendarSummary = {
+                    total: 0,
+                    by_date: {},
+                    overdue_by_date: {}
+                }
+            } finally {
+                if (token === this.agentCalendarRequestToken) this.agentCalendarLoading = false
             }
         },
         async openAgent(agent) {
@@ -1951,10 +2085,9 @@ export default {
 .dp-sale-card-wrap {
     min-width: 0;
     border-radius: 12px;
-    padding:10px;
+    padding: 10px;
 
 }
-
 
 
 .dp-sale-card-wrap :deep(.sale-card) {
@@ -2495,6 +2628,71 @@ export default {
 }
 
 
+.dp-agent-group__heading-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.dp-agent-group__heading-row .dp-agent-group__toggle {
+    flex: 1;
+    min-width: 0;
+}
+
+.dp-btn--calendar-agent {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 9px 13px;
+    font-size: 12px;
+}
+
+.dp-btn--calendar-agent.active {
+    background: rgba(37, 99, 235, .12);
+    color: #2563eb;
+    border-color: rgba(37, 99, 235, .28);
+}
+
+.dp-agent-calendar-filter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding: 12px 15px;
+    border: 1px solid rgba(37, 99, 235, .22);
+    border-radius: 12px;
+    background: rgba(37, 99, 235, .07);
+    color: var(--bs-body-color, #334155);
+}
+
+.dp-agent-calendar-filter button {
+    border: 0;
+    background: transparent;
+    color: var(--bs-primary, #2563eb);
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.dp-agent-calendar-filter small {
+    opacity: .7;
+}
+
+@media (max-width: 640px) {
+    .dp-agent-group__heading-row {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .dp-btn--calendar-agent {
+        width: 100%;
+    }
+
+    .dp-agent-calendar-filter {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
 
 
 /* Прошедшая дата с планируемыми доставками — красная ячейка. */
@@ -2516,4 +2714,3 @@ export default {
 .delivery-planning.is-dark .dp-day.is-overdue .dp-delivery-chip { color: #ffc0c5; background: #57313b; }
 
 </style>
-
