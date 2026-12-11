@@ -206,6 +206,9 @@ class SaleController extends Controller
 // Календарь использует actual_delivery_date для обоих режимов.
         $dateColumn = 'actual_delivery_date';
 
+        $agent = Agent::where('user_id', $botUser->id)->first();
+
+
         $baseQuery = Sale::query()
             ->whereNotNull($dateColumn)
             ->whereBetween($dateColumn, [$dateFrom, $dateTo]);
