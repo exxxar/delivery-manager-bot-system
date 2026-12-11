@@ -190,7 +190,7 @@
                             <i class="fa-regular fa-bell"></i> Актуальные <span>{{ activeCount }}</span>
                         </button>
                         <button type="button" role="tab" :aria-selected="selectedTab === 'archive'" :class="{ 'is-active': selectedTab === 'archive' }" @click="selectedTab = 'archive'">
-                            <i class="fa-solid fa-box-archive"></i> Архив <span>{{ archiveCount }}</span>
+                            <i class="fa-solid fa-box-archive"></i> Не закрыто <span>{{ archiveCount }}</span>
                         </button>
                     </div>
                     <button class="sale-reminders__refresh" type="button" :disabled="loading" @click="fetchReminders" title="Обновить">
