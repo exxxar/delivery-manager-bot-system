@@ -199,14 +199,12 @@ class SaleController extends Controller
         $view = $validated['view'] ?? 'summary';
         $includeUnfinished = $request->boolean('include_unfinished') && $mode === 'planned';
 
+
         $dateFrom = Carbon::parse($validated['date_from'])->startOfDay();
         $dateTo = Carbon::parse($validated['date_to'])->endOfDay();
 
-        // Для обоих режимов используем единственную дату доставки.
-        // Раздел планируемых/фактических определяется только статусом.
+// Календарь использует actual_delivery_date для обоих режимов.
         $dateColumn = 'actual_delivery_date';
-
-        $agent = Agent::where('user_id', $botUser->id)->first();
 
         $baseQuery = Sale::query()
             ->whereNotNull($dateColumn)
@@ -214,11 +212,20 @@ class SaleController extends Controller
 
         if ($mode === 'actual') {
             $baseQuery->where('status', 'completed');
-        } elseif ($includeUnfinished) {
-            $baseQuery->whereIn('status', ['planned', 'pending', 'assigned', 'delivered']);
         } else {
-            $baseQuery->where('status', 'planned');
+            // Все планируемые задачи обязательно попадают в выборку.
+            if ($includeUnfinished) {
+                $baseQuery->whereIn('status', [
+                    'planned',
+                    'pending',
+                    'assigned',
+                    'delivered',
+                ]);
+            } else {
+                $baseQuery->where('status', 'planned');
+            }
         }
+
 
         // Сохраняем прежнюю область видимости агента.
         if ($botUser->role == RoleEnum::AGENT->value) {
@@ -1968,8 +1975,8 @@ class SaleController extends Controller
     }
 
     /**
-     * Напоминания: сделки текущего агента и личные заметки текущего пользователя.
-     * Сделки ограничены Agent текущего пользователя, заметки — user_id текущего пользователя.
+     * Напоминания: предстоящие сделки, архив просроченных незакрытых сделок
+     * и личные заметки текущего пользователя.
      */
     public function upcomingReminders(Request $request)
     {
@@ -1981,60 +1988,68 @@ class SaleController extends Controller
 
         $dateFrom = now()->startOfDay();
         $dateTo = $dateFrom->copy()->addDays(30)->endOfDay();
+        $archiveDateFrom = now()->startOfMonth()->startOfDay();
+        $archiveDateTo = now()->endOfDay();
 
-        // Личные заметки всегда доступны пользователю, даже если у него нет Agent.
         $notes = PersonalCalendarNote::query()
             ->where('user_id', $botUser->id)
             ->whereBetween('note_date', [$dateFrom->toDateString(), $dateTo->toDateString()])
             ->orderBy('note_date')
             ->orderBy('id')
             ->get([
-                'id',
-                'sale_id',
-                'note_date',
-                'title',
-                'body',
-                'priority',
-                'is_completed',
+                'id', 'sale_id', 'note_date', 'title', 'body', 'priority', 'is_completed',
             ]);
 
         $agent = Agent::where('user_id', $botUser->id)->first();
 
-        // Без Agent не показываем сделки, но личные заметки всё равно возвращаем.
         if (!$agent) {
             return response()->json([
                 'agent_id' => null,
                 'date_from' => $dateFrom->toDateString(),
                 'date_to' => $dateTo->toDateString(),
+                'archive_date_from' => $archiveDateFrom->toDateString(),
+                'archive_date_to' => $archiveDateTo->toDateString(),
                 'count' => 0,
                 'notes_count' => $notes->count(),
+                'archive_count' => 0,
                 'sales' => [],
+                'archived_sales' => [],
                 'notes' => $notes,
             ]);
         }
 
         $sales = Sale::query()
             ->where('agent_id', $agent->id)
-            ->whereIn('status', ['planned'])
+            ->where('status', 'planned')
             ->whereNotNull('actual_delivery_date')
             ->whereBetween('actual_delivery_date', [$dateFrom, $dateTo])
             ->orderBy('actual_delivery_date')
             ->orderBy('id')
-            ->get([
-                'id',
-                'title',
-                'status',
-                'actual_delivery_date',
-                'agent_id',
-            ]);
+            ->get(['id', 'title', 'status', 'actual_delivery_date', 'agent_id']);
+
+        $archivedSales = Sale::query()
+            ->where('agent_id', $agent->id)
+            // Закрытые и отклонённые сделки в архив просрочки не попадают.
+            ->whereNotIn('status', ['completed', 'rejected'])
+            ->whereNotNull('actual_delivery_date')
+            ->whereBetween('actual_delivery_date', [$archiveDateFrom, $archiveDateTo])
+            // Дата должна быть строго раньше сегодняшнего дня.
+            ->whereDate('actual_delivery_date', '<', now()->toDateString())
+            ->orderBy('actual_delivery_date')
+            ->orderBy('id')
+            ->get(['id', 'title', 'status', 'actual_delivery_date', 'agent_id']);
 
         return response()->json([
             'agent_id' => (int) $agent->id,
             'date_from' => $dateFrom->toDateString(),
             'date_to' => $dateTo->toDateString(),
+            'archive_date_from' => $archiveDateFrom->toDateString(),
+            'archive_date_to' => $archiveDateTo->toDateString(),
             'count' => $sales->count(),
             'notes_count' => $notes->count(),
+            'archive_count' => $archivedSales->count(),
             'sales' => $sales,
+            'archived_sales' => $archivedSales,
             'notes' => $notes,
         ]);
     }

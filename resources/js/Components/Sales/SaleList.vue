@@ -110,16 +110,14 @@ import SaleCard from "@/Components/Sales/Forms/SaleCard.vue";
                                 @open-comments="openSaleComments"
                             >
                                 <template #actions>
-                                    <div class="sale-card__dropdown">
-                                        <button
-                                            class="sale-card__menu-button"
-                                            type="button"
-                                            aria-label="Действия со сделкой"
-                                            @click.stop="openSaleActions(sale)"
-                                        >
-                                            <i class="fa-solid fa-ellipsis-vertical"></i>
-                                        </button>
-                                    </div>
+                                    <button
+                                        class="sale-card__menu-button"
+                                        type="button"
+                                        aria-label="Действия со сделкой"
+                                        @click.stop="openSaleActions(sale)"
+                                    >
+                                        <i class="fa-solid fa-ellipsis-vertical"></i>
+                                    </button>
                                 </template>
                             </SaleCard>
                         </div>
@@ -170,16 +168,14 @@ import SaleCard from "@/Components/Sales/Forms/SaleCard.vue";
                                         @toggle-selection="toggleSelection"
                                         @open-comments="openSaleComments">
                                         <template #actions>
-                                            <div class="sale-card__dropdown">
-                                                <button
-                                                    class="sale-card__menu-button"
-                                                    type="button"
-                                                    aria-label="Действия со сделкой"
-                                                    @click.stop="openSaleActions(sale)"
-                                                >
-                                                    <i class="fa-solid fa-ellipsis-vertical"></i>
-                                                </button>
-                                            </div>
+                                            <button
+                                                class="sale-card__menu-button"
+                                                type="button"
+                                                aria-label="Действия со сделкой"
+                                                @click.stop="openSaleActions(sale)"
+                                            >
+                                                <i class="fa-solid fa-ellipsis-vertical"></i>
+                                            </button>
                                         </template>
                                     </SaleCard>
                                 </div>
@@ -318,16 +314,14 @@ import SaleCard from "@/Components/Sales/Forms/SaleCard.vue";
                                                 @toggle-selection="toggleSelection"
                                                 @open-comments="openSaleComments">
                                                 <template #actions>
-                                                    <div class="sale-card__dropdown">
-                                                        <button
-                                                            class="sale-card__menu-button"
-                                                            type="button"
-                                                            aria-label="Действия со сделкой"
-                                                            @click.stop="openSaleActions(sale)"
-                                                        >
-                                                            <i class="fa-solid fa-ellipsis-vertical"></i>
-                                                        </button>
-                                                    </div>
+                                                    <button
+                                                        class="sale-card__menu-button"
+                                                        type="button"
+                                                        aria-label="Действия со сделкой"
+                                                        @click.stop="openSaleActions(sale)"
+                                                    >
+                                                        <i class="fa-solid fa-ellipsis-vertical"></i>
+                                                    </button>
                                                 </template>
                                             </SaleCard>
                                         </div>
@@ -634,16 +628,14 @@ import SaleCard from "@/Components/Sales/Forms/SaleCard.vue";
                                             @toggle-selection="toggleSelection"
                                             @open-comments="openSaleComments">
                                             <template #actions>
-                                                <div class="sale-card__dropdown">
-                                                    <button
-                                                        class="sale-card__menu-button"
-                                                        type="button"
-                                                        aria-label="Действия со сделкой"
-                                                        @click.stop="openSaleActions(sale, 'incomplete')"
-                                                    >
-                                                        <i class="fa-solid fa-ellipsis-vertical"></i>
-                                                    </button>
-                                                </div>
+                                                <button
+                                                    class="sale-card__menu-button"
+                                                    type="button"
+                                                    aria-label="Действия со сделкой"
+                                                    @click.stop="openSaleActions(sale, 'incomplete')"
+                                                >
+                                                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                                                </button>
                                             </template>
                                         </SaleCard>
                                     </div>

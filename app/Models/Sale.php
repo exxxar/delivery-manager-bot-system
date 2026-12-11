@@ -164,6 +164,7 @@ class Sale extends Model
         else
             $query->whereIn('status', [
                 "pending",
+                "planned",
                 "assigned" ,
                 "delivered",
                 "completed"

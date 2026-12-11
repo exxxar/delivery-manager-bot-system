@@ -10,12 +10,12 @@ import SupplierList from "@/Components/Suppliers/SupplierList.vue";
 
             <!-- Название -->
             <div class="form-floating mb-2">
-                <input v-model="form.name" type="text" class="form-control" id="name" placeholder="Название" required>
+                <input v-model="form.name" type="text" class="form-control" id="name"  required>
                 <label for="name">Название продукта</label>
             </div>
 
             <div class="form-floating mb-2">
-                <input v-model="form.category" type="text" class="form-control" id="category" placeholder="Название"
+                <input v-model="form.category" type="text" class="form-control" id="category"
                        required>
                 <label for="category">Название категории</label>
             </div>

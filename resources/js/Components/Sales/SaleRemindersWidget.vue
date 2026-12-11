@@ -30,8 +30,8 @@
                         <i class="fa-regular fa-bell"></i>
                     </div>
                     <div class="sale-reminders__header-copy">
-                        <strong>Предстоящие сделки</strong>
-                        <small>План на ближайшие 30 дней</small>
+                        <strong>{{ selectedTab === 'active' ? 'Актуальные' : 'Не закрыто' }}</strong>
+                        <small>{{ selectedTab === 'active' ? 'Предстоящие сделки и личные заметки' : 'Незакрытые сделки с истёкшим сроком в этом месяце' }}</small>
                     </div>
                     <button class="sale-reminders__close" type="button" aria-label="Закрыть" @click="isOpen = false">
                         <i class="fa-solid fa-xmark"></i>
@@ -49,101 +49,151 @@
                     <button type="button" @click="fetchReminders">Повторить</button>
                 </div>
 
-                <div v-else-if="!reminders.length && !notes.length" class="sale-reminders__state sale-reminders__state--empty">
-                    <i class="fa-regular fa-calendar-check"></i>
-                    <strong>Пока всё спокойно</strong>
-                    <span>На ближайшие 30 дней нет запланированных сделок и личных заметок.</span>
-                </div>
-
                 <div v-else class="sale-reminders__content">
-                    <section v-if="reminders.length" class="sale-reminders__section sale-reminders__section--sales">
-                        <div class="sale-reminders__section-heading">
-                            <span class="sale-reminders__section-icon"><i class="fa-solid fa-truck-fast"></i></span>
-                            <strong>Запланированные сделки</strong>
-                            <small>{{ reminders.length }}</small>
+                    <template v-if="selectedTab === 'active'">
+                        <div v-if="!reminders.length && !notes.length" class="sale-reminders__state sale-reminders__state--empty">
+                            <i class="fa-regular fa-calendar-check"></i>
+                            <strong>Пока всё спокойно</strong>
+                            <span>На ближайшие 30 дней нет запланированных сделок и личных заметок.</span>
                         </div>
 
-                        <div class="sale-reminders__list">
-                            <article
-                                v-for="sale in reminders"
-                                :key="`sale-${sale.id}`"
-                                class="sale-reminders__item sale-reminders__item--sale"
-                                :class="{ 'is-near': daysUntil(sale.actual_delivery_date) <= 1 }"
-                                role="button"
-                                tabindex="0"
-                                @click="openSale(sale)"
-                                @keydown.enter.prevent="openSale(sale)"
-                                @keydown.space.prevent="openSale(sale)"
-                                :aria-label="`Открыть сделку ${sale.title || '#' + sale.id} в планировщике`"
-                            >
-                                <div class="sale-reminders__date">
-                                    <strong>{{ formatDay(sale.actual_delivery_date) }}</strong>
-                                    <small>{{ formatMonth(sale.actual_delivery_date) }}</small>
+                        <div v-else>
+                            <section v-if="reminders.length" class="sale-reminders__section sale-reminders__section--sales">
+                                <div class="sale-reminders__section-heading">
+                                    <span class="sale-reminders__section-icon"><i class="fa-solid fa-truck-fast"></i></span>
+                                    <strong>Запланированные сделки</strong>
+                                    <small>{{ reminders.length }}</small>
                                 </div>
-                                <div class="sale-reminders__item-copy">
-                                    <strong>{{ sale.title || `Сделка #${sale.id}` }}</strong>
-                                    <small>Сделка #{{ sale.id }}</small>
-                                    <span v-if="daysUntil(sale.actual_delivery_date) === 0" class="sale-reminders__tag is-today">Сегодня</span>
-                                    <span v-else-if="daysUntil(sale.actual_delivery_date) === 1" class="sale-reminders__tag is-tomorrow">Завтра</span>
-                                    <span v-else class="sale-reminders__tag">Через {{ daysUntil(sale.actual_delivery_date) }} дн.</span>
-                                </div>
-                                <i class="fa-solid fa-chevron-right sale-reminders__item-arrow"></i>
-                            </article>
-                        </div>
-                    </section>
 
-                    <section v-if="notes.length" class="sale-reminders__section sale-reminders__section--notes">
-                        <div class="sale-reminders__section-heading">
-                            <span class="sale-reminders__section-icon"><i class="fa-regular fa-note-sticky"></i></span>
-                            <strong>Личные заметки</strong>
-                            <small>{{ notes.length }}</small>
-                        </div>
-
-                        <div class="sale-reminders__list sale-reminders__list--notes">
-                            <article
-                                v-for="note in notes"
-                                :key="`note-${note.id}`"
-                                class="sale-reminders__item sale-reminders__item--note"
-                                :class="[
-                                    `priority-${note.priority || 'normal'}`,
-                                    { 'is-completed': Boolean(note.is_completed), 'is-near': daysUntil(note.note_date) <= 1 && !note.is_completed }
-                                ]"
-                                role="button"
-                                tabindex="0"
-                                @click="openNote(note)"
-                                @keydown.enter.prevent="openNote(note)"
-                                @keydown.space.prevent="openNote(note)"
-                                :aria-label="`Просмотреть заметку ${note.title || '#' + note.id}`"
-                            >
-                                <div class="sale-reminders__date sale-reminders__date--note">
-                                    <strong>{{ formatDay(note.note_date) }}</strong>
-                                    <small>{{ formatMonth(note.note_date) }}</small>
+                                <div class="sale-reminders__list">
+                                    <article
+                                        v-for="sale in reminders"
+                                        :key="`sale-${sale.id}`"
+                                        class="sale-reminders__item sale-reminders__item--sale"
+                                        :class="{ 'is-near': daysUntil(sale.actual_delivery_date) <= 1 }"
+                                        role="button"
+                                        tabindex="0"
+                                        @click="openSale(sale)"
+                                        @keydown.enter.prevent="openSale(sale)"
+                                        @keydown.space.prevent="openSale(sale)"
+                                        :aria-label="`Открыть сделку ${sale.title || '#' + sale.id} в планировщике`"
+                                    >
+                                        <div class="sale-reminders__date">
+                                            <strong>{{ formatDay(sale.actual_delivery_date) }}</strong>
+                                            <small>{{ formatMonth(sale.actual_delivery_date) }}</small>
+                                        </div>
+                                        <div class="sale-reminders__item-copy">
+                                            <strong>{{ sale.title || `Сделка #${sale.id}` }}</strong>
+                                            <small>Сделка #{{ sale.id }}</small>
+                                            <span v-if="daysUntil(sale.actual_delivery_date) === 0" class="sale-reminders__tag is-today">Сегодня</span>
+                                            <span v-else-if="daysUntil(sale.actual_delivery_date) === 1" class="sale-reminders__tag is-tomorrow">Завтра</span>
+                                            <span v-else class="sale-reminders__tag">Через {{ daysUntil(sale.actual_delivery_date) }} дн.</span>
+                                        </div>
+                                        <i class="fa-solid fa-chevron-right sale-reminders__item-arrow"></i>
+                                    </article>
                                 </div>
-                                <div class="sale-reminders__item-copy">
-                                    <strong>{{ note.title || `Заметка #${note.id}` }}</strong>
-                                    <small v-if="note.body" class="sale-reminders__note-body">{{ note.body }}</small>
-                                    <span class="sale-reminders__note-meta">
-                                        <span class="sale-reminders__priority" :class="`priority-${note.priority || 'normal'}`">
-                                            {{ priorityLabel(note.priority) }}
+                            </section>
+
+                            <section v-if="notes.length" class="sale-reminders__section sale-reminders__section--notes">
+                                <div class="sale-reminders__section-heading">
+                                    <span class="sale-reminders__section-icon"><i class="fa-regular fa-note-sticky"></i></span>
+                                    <strong>Личные заметки</strong>
+                                    <small>{{ notes.length }}</small>
+                                </div>
+
+                                <div class="sale-reminders__list sale-reminders__list--notes">
+                                    <article
+                                        v-for="note in notes"
+                                        :key="`note-${note.id}`"
+                                        class="sale-reminders__item sale-reminders__item--note"
+                                        :class="[
+                                        `priority-${note.priority || 'normal'}`,
+                                        { 'is-completed': Boolean(note.is_completed), 'is-near': daysUntil(note.note_date) <= 1 && !note.is_completed }
+                                    ]"
+                                        role="button"
+                                        tabindex="0"
+                                        @click="openNote(note)"
+                                        @keydown.enter.prevent="openNote(note)"
+                                        @keydown.space.prevent="openNote(note)"
+                                        :aria-label="`Просмотреть заметку ${note.title || '#' + note.id}`"
+                                    >
+                                        <div class="sale-reminders__date sale-reminders__date--note">
+                                            <strong>{{ formatDay(note.note_date) }}</strong>
+                                            <small>{{ formatMonth(note.note_date) }}</small>
+                                        </div>
+                                        <div class="sale-reminders__item-copy">
+                                            <strong>{{ note.title || `Заметка #${note.id}` }}</strong>
+                                            <small v-if="note.body" class="sale-reminders__note-body">{{ note.body }}</small>
+                                            <span class="sale-reminders__note-meta">
+                                            <span class="sale-reminders__priority" :class="`priority-${note.priority || 'normal'}`">
+                                                {{ priorityLabel(note.priority) }}
+                                            </span>
+                                            <span v-if="note.is_completed" class="sale-reminders__completed">
+                                                <i class="fa-solid fa-check"></i> Выполнено
+                                            </span>
+                                            <span v-else-if="daysUntil(note.note_date) === 0" class="sale-reminders__tag is-today">Сегодня</span>
+                                            <span v-else-if="daysUntil(note.note_date) === 1" class="sale-reminders__tag is-tomorrow">Завтра</span>
+                                            <span v-else-if="daysUntil(note.note_date) > 1" class="sale-reminders__tag">Через {{ daysUntil(note.note_date) }} дн.</span>
+                                            <span v-else class="sale-reminders__tag">Просрочено</span>
                                         </span>
-                                        <span v-if="note.is_completed" class="sale-reminders__completed">
-                                            <i class="fa-solid fa-check"></i> Выполнено
-                                        </span>
-                                        <span v-else-if="daysUntil(note.note_date) === 0" class="sale-reminders__tag is-today">Сегодня</span>
-                                        <span v-else-if="daysUntil(note.note_date) === 1" class="sale-reminders__tag is-tomorrow">Завтра</span>
-                                        <span v-else-if="daysUntil(note.note_date) > 1" class="sale-reminders__tag">Через {{ daysUntil(note.note_date) }} дн.</span>
-                                        <span v-else class="sale-reminders__tag">Просрочено</span>
-                                    </span>
+                                        </div>
+                                        <i class="fa-regular fa-eye sale-reminders__item-arrow"></i>
+                                    </article>
                                 </div>
-                                <i class="fa-regular fa-eye sale-reminders__item-arrow"></i>
-                            </article>
+                            </section>
                         </div>
-                    </section>
+                    </template>
+                    <template v-else>
+                        <div v-if="!archivedReminders.length" class="sale-reminders__state sale-reminders__state--empty">
+                            <i class="fa-regular fa-folder-open"></i>
+                            <strong>Архив пуст</strong>
+                            <span>С начала месяца нет незакрытых сделок с истёкшей датой доставки.</span>
+                        </div>
+                        <section v-else class="sale-reminders__section sale-reminders__section--archive">
+                            <div class="sale-reminders__section-heading">
+                                <span class="sale-reminders__section-icon"><i class="fa-solid fa-box-archive"></i></span>
+                                <strong>Срок доставки прошёл</strong>
+                                <small>{{ archivedReminders.length }}</small>
+                            </div>
+                            <div class="sale-reminders__list">
+                                <article
+                                    v-for="sale in archivedReminders"
+                                    :key="`archived-sale-${sale.id}`"
+                                    class="sale-reminders__item sale-reminders__item--sale sale-reminders__item--archived"
+                                    role="button"
+                                    tabindex="0"
+                                    @click="openSale(sale)"
+                                    @keydown.enter.prevent="openSale(sale)"
+                                    @keydown.space.prevent="openSale(sale)"
+                                    :aria-label="`Открыть просроченную сделку ${sale.title || '#' + sale.id}`"
+                                >
+                                    <div class="sale-reminders__date sale-reminders__date--archived">
+                                        <strong>{{ formatDay(sale.actual_delivery_date) }}</strong>
+                                        <small>{{ formatMonth(sale.actual_delivery_date) }}</small>
+                                    </div>
+                                    <div class="sale-reminders__item-copy">
+                                        <strong>{{ sale.title || `Сделка #${sale.id}` }}</strong>
+                                        <small>Сделка #{{ sale.id }} · {{ statusLabel(sale.status) }}</small>
+                                        <span class="sale-reminders__tag sale-reminders__tag--overdue">
+                                            Просрочено на {{ Math.max(0, -daysUntil(sale.actual_delivery_date)) }} дн.
+                                        </span>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right sale-reminders__item-arrow"></i>
+                                </article>
+                            </div>
+                        </section>
+                    </template>
                 </div>
-
-                <footer class="sale-reminders__footer">
-                    <span><i class="fa-solid fa-shield-halved"></i> Только ваши сделки</span>
-                    <button type="button" :disabled="loading" @click="fetchReminders" title="Обновить">
+                <footer class="sale-reminders__footer sale-reminders__footer--tabs">
+                    <div class="sale-reminders__tabs" role="tablist" aria-label="Раздел напоминаний">
+                        <button type="button" role="tab" :aria-selected="selectedTab === 'active'" :class="{ 'is-active': selectedTab === 'active' }" @click="selectedTab = 'active'">
+                            <i class="fa-regular fa-bell"></i> Актуальные <span>{{ activeCount }}</span>
+                        </button>
+                        <button type="button" role="tab" :aria-selected="selectedTab === 'archive'" :class="{ 'is-active': selectedTab === 'archive' }" @click="selectedTab = 'archive'">
+                            <i class="fa-solid fa-box-archive"></i> Архив <span>{{ archiveCount }}</span>
+                        </button>
+                    </div>
+                    <button class="sale-reminders__refresh" type="button" :disabled="loading" @click="fetchReminders" title="Обновить">
                         <i class="fa-solid fa-rotate" :class="{ 'fa-spin': loading }"></i>
                     </button>
                 </footer>
@@ -234,8 +284,12 @@ const error = ref('')
 const reminders = ref([])
 const notes = ref([])
 const selectedNote = ref(null)
+const archivedReminders = ref([])
+const selectedTab = ref('active')
 
 const totalReminderCount = computed(() => reminders.value.length + notes.value.length)
+const activeCount = computed(() => reminders.value.length + notes.value.length)
+const archiveCount = computed(() => archivedReminders.value.length)
 
 const hasTomorrowReminder = computed(() =>
     reminders.value.some(sale => daysUntil(sale.actual_delivery_date) <= 1) ||
@@ -271,6 +325,10 @@ function priorityLabel(priority) {
         important: 'Важная',
         urgent: 'Срочная',
     })[priority] || 'Обычная'
+}
+
+function statusLabel(status) {
+    return ({ planned: 'Запланирована', pending: 'В работе', assigned: 'Назначена', delivered: 'Доставлена' })[status] || status || 'Не указан статус'
 }
 
 function togglePanel() {
@@ -313,6 +371,7 @@ async function fetchReminders() {
         const { data } = await makeAxiosFactory('/sales/upcoming-reminders', 'GET')
         reminders.value = Array.isArray(data?.sales) ? data.sales : []
         notes.value = Array.isArray(data?.notes) ? data.notes : []
+        archivedReminders.value = Array.isArray(data?.archived_sales) ? data.archived_sales : []
     } catch (e) {
         console.error('Не удалось загрузить напоминания:', e)
         error.value = e?.response?.data?.message || 'Не удалось загрузить напоминания.'
@@ -413,6 +472,30 @@ onMounted(fetchReminders)
 
 @media (prefers-reduced-motion: reduce) { .sale-reminders__launcher.is-urgent { animation: none; } *,*::before,*::after { transition-duration: .01ms !important; } }
 
+
+
+.sale-reminders__footer--tabs { gap: 8px; padding: 9px 10px; }
+.sale-reminders__tabs { display: grid; flex: 1; grid-template-columns: 1fr 1fr; gap: 5px; }
+.sale-reminders__tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 9px 7px; border: 1px solid transparent; border-radius: 11px; color: #78869b; background: transparent; font-size: 10px; font-weight: 750; transition: .18s ease; }
+.sale-reminders__tabs button span { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; color: #68778e; background: #e9edf4; font-size: 9px; }
+.sale-reminders__tabs button.is-active { border-color: #dce6fb; color: #2457d6; background: #edf3ff; }
+.sale-reminders__tabs button.is-active span { color: #fff; background: #2457d6; }
+.sale-reminders__footer .sale-reminders__refresh { display: grid; flex: 0 0 32px; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 9px; color: #53647d; background: #f0f3f8; }
+.sale-reminders__date--archived { color: #a45a32; background: #fff0e8; }
+.sale-reminders__item--archived { margin: 4px 0; padding-inline: 8px; border: 1px solid #f4e3d8; border-radius: 12px; background: #fffaf7; }
+.sale-reminders__item--archived:hover { background: #fff2e9; }
+.sale-reminders__tag--overdue { color: #a64c32; background: #ffe8de; }
+@media (prefers-color-scheme: dark) {
+    .sale-reminders__tabs button { color: #aab6c9; }
+    .sale-reminders__tabs button span { color: #dce5f3; background: #303b50; }
+    .sale-reminders__tabs button.is-active { color: #a9c2ff; border-color: #354c78; background: #243554; }
+    .sale-reminders__tabs button.is-active span { color: #fff; background: #3568d8; }
+    .sale-reminders__footer .sale-reminders__refresh { color: #dce5f3; background: #303b50; }
+    .sale-reminders__item--archived { border-color: #594235; background: #2e2827; }
+    .sale-reminders__item--archived:hover { background: #3a302c; }
+    .sale-reminders__date--archived { color: #ffc09e; background: #49342d; }
+    .sale-reminders__tag--overdue { color: #ffc09e; background: #56382f; }
+}
 
 /* Просмотр заметки — модальное окно только для чтения */
 .sale-reminders__modal-backdrop {
@@ -537,5 +620,108 @@ onMounted(fetchReminders)
     .sale-reminders__modal-body { color: #c1ccdc; }
     .sale-reminders__modal-close { color: #dce5f3; background: #303b50; }
 }
+/* Стабильные вкладки «Актуальные / Архив» */
+.sale-reminders__footer--tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+}
 
+.sale-reminders__tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+}
+
+.sale-reminders__tabs button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    min-height: 42px;
+    padding: 0 10px;
+
+    border: 1px solid #e1e7f0;
+    border-radius: 11px;
+
+    color: #64748b;
+    background: #f8faff;
+
+    font-size: 11px;
+    font-weight: 750;
+    white-space: nowrap;
+
+    transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+
+.sale-reminders__tabs button i {
+    flex-shrink: 0;
+}
+
+.sale-reminders__tabs button span {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+
+    border-radius: 20px;
+    font-size: 10px;
+}
+
+.sale-reminders__tabs button.is-active {
+    color: #2457d6;
+    border-color: #cbdcff;
+    background: #edf3ff;
+}
+
+.sale-reminders__tabs button.is-active span {
+    color: #fff;
+    background: #2457d6;
+}
+
+/* Кнопка обновления остаётся компактной */
+.sale-reminders__footer .sale-reminders__refresh {
+    display: grid;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+}
+
+/* Тёмная тема */
+@media (prefers-color-scheme: dark) {
+    .sale-reminders__tabs button {
+        color: #aab6c9;
+        border-color: #354158;
+        background: #202b40;
+    }
+
+    .sale-reminders__tabs button.is-active {
+        color: #a9c2ff;
+        border-color: #46649e;
+        background: #293d60;
+    }
+
+    .sale-reminders__tabs button span {
+        color: #dce5f3;
+        background: #303b50;
+    }
+
+    .sale-reminders__tabs button.is-active span {
+        color: #fff;
+        background: #3568d8;
+    }
+}
 </style>

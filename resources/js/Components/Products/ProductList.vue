@@ -6,57 +6,71 @@ import ProductSimpleForm from "@/Components/Products/ProductSimpleForm.vue";
 
 <template>
     <section class="product-list-page">
-        <div class="product-toolbar">
-            <div class="product-heading">
-                <div class="product-heading-icon"><i class="fa-solid fa-boxes-stacked"></i></div>
-                <div>
-                    <h2 class="product-heading-title">Товары</h2>
-                    <p class="product-heading-subtitle">Поиск и управление каталогом продукции</p>
-                </div>
-            </div>
+        <!-- Компактная панель инструментов: все дополнительные блоки свёрнуты по умолчанию -->
+        <div class="product-tools-bar">
+            <button
+                type="button"
+                class="product-tool-toggle"
+                :class="{ active: showSearchPanel }"
+                :aria-expanded="showSearchPanel"
+                @click="showSearchPanel = !showSearchPanel"
+            >
+                <i class="fa-solid fa-magnifying-glass"></i>
 
-            <form class="product-search" role="search" @submit.prevent="findProduct">
-                <i class="fa-solid fa-magnifying-glass search-icon"></i>
-                <input
-                    id="productSearchInput"
-                    v-model="search"
-                    class="form-control"
-                    type="search"
-                    placeholder="Поиск по названию товара"
-                    aria-label="Поиск по названию товара"
-                />
-                <button type="submit" class="btn btn-primary search-submit">
-                    <i class="fa-solid fa-search me-2"></i>Найти
-                </button>
-            </form>
+                <i class="fa-solid fa-chevron-down tool-chevron"></i>
+            </button>
+
+            <button
+                type="button"
+                class="product-tool-toggle"
+                :class="{ active: showDuplicatePanel }"
+                :aria-expanded="showDuplicatePanel"
+                @click="showDuplicatePanel = !showDuplicatePanel"
+            >
+                <i class="fa-regular fa-clone"></i>
+
+                <i class="fa-solid fa-chevron-down tool-chevron"></i>
+            </button>
+
+            <button
+                type="button"
+                class="product-tool-toggle add-tool-toggle"
+                :class="{ active: showProductForm }"
+                :aria-expanded="showProductForm"
+                @click="showProductForm = !showProductForm"
+            >
+                <i class="fa-solid fa-circle-plus"></i>
+                <i class="fa-solid fa-chevron-down tool-chevron"></i>
+            </button>
         </div>
 
-        <!-- Поиск дублирующихся товаров -->
-        <DuplicateProducts :can-delete="(user?.role || 0) >= 3"/>
+        <transition name="panel-fade">
+            <div v-if="showSearchPanel" class="product-toolbar">
+                <form class="product-search" role="search" @submit.prevent="findProduct">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input
+                        id="productSearchInput"
+                        v-model="search"
+                        class="form-control"
+                        type="search"
+                        placeholder="Поиск по названию товара"
+                        aria-label="Поиск по названию товара"
+                    />
+                    <button type="submit" class="btn btn-primary search-submit">
+                        <i class="fa-solid fa-search me-2"></i>Найти
+                    </button>
+                </form>
+            </div>
+        </transition>
+
+        <transition name="panel-fade">
+            <div v-if="showDuplicatePanel" class="duplicate-products-panel">
+                <DuplicateProducts :can-delete="(user?.role || 0) >= 3" />
+            </div>
+        </transition>
 
         <div v-if="!forSelect" class="filter-panel">
             <ProductFilter @apply-filters="applyFilters" />
-        </div>
-
-        <div class="add-product-panel">
-            <div class="add-product-info">
-                <span class="add-product-icon"><i class="fa-solid fa-circle-plus"></i></span>
-                <div>
-                    <div class="add-product-title">Новый товар</div>
-                    <div class="add-product-description">Можно создать товар и сразу выбрать его</div>
-                </div>
-            </div>
-            <div class="form-check form-switch add-product-switch mb-0">
-                <input
-                    id="show-simple-supplier-form"
-                    v-model="showProductForm"
-                    class="form-check-input"
-                    type="checkbox"
-                />
-                <label class="form-check-label" for="show-simple-supplier-form">
-                    {{ showProductForm ? 'Скрыть форму' : 'Добавить товар' }}
-                </label>
-            </div>
         </div>
 
         <transition name="panel-fade">
@@ -221,6 +235,8 @@ export default {
     data() {
         return {
             showProductForm: false,
+            showSearchPanel: false,
+            showDuplicatePanel: false,
             search: null,
             field_visible: null,
             productStore: useProductsStore(),
@@ -336,7 +352,51 @@ export default {
     border-radius: 18px;
     box-shadow: 0 8px 24px rgba(23, 43, 77, .045);
 }
-.product-toolbar { padding: 20px; margin-bottom: 16px; }
+/* Компактные переключатели дополнительных инструментов */
+.product-tools-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.product-tool-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 1px solid #e5eaf2;
+    border-radius: 11px;
+    background: #fff;
+    color: #53647d;
+    font-size: .84rem;
+    font-weight: 650;
+    transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.product-tool-toggle > i:first-child { color: #2463eb; }
+.product-tool-toggle:hover,
+.product-tool-toggle.active {
+    color: #1d4ed8;
+    border-color: #cbdcff;
+    background: #f5f8ff;
+}
+.product-tool-toggle.add-tool-toggle > i:first-child { color: #16834a; }
+.product-tool-toggle.add-tool-toggle:hover,
+.product-tool-toggle.add-tool-toggle.active {
+    color: #147344;
+    border-color: #c8ead7;
+    background: #f2fbf6;
+}
+.product-tool-toggle .tool-chevron {
+    margin-left: 2px;
+    font-size: .68rem;
+    transition: transform .16s ease;
+}
+.product-tool-toggle.active .tool-chevron { transform: rotate(180deg); }
+.product-toolbar { padding: 14px; margin-bottom: 12px; }
+.duplicate-products-panel { margin-bottom: 12px; }
+
 .product-heading { display: flex; align-items: center; gap: 13px; margin-bottom: 18px; }
 .product-heading-icon {
     display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 15px;
@@ -347,18 +407,18 @@ export default {
 .product-search { display: flex; align-items: center; gap: 10px; position: relative; }
 .product-search .form-control { min-width: 0; height: 48px; padding-left: 42px; border-radius: 12px; border-color: #dfe6f0; }
 .product-search .form-control:focus { border-color: #8bb0ff; box-shadow: 0 0 0 3px rgba(36, 99, 235, .12); }
-.search-icon { position: absolute; z-index: 2; left: 15px; color: #8492a6; }
+.search-icon { position: absolute; z-index: 2; top: 17px;left: 15px; color: #8492a6; }
 .search-submit { height: 48px; padding: 0 20px; white-space: nowrap; border-radius: 12px; background: var(--product-blue); border-color: var(--product-blue); font-weight: 700; }
 .filter-panel { padding: 16px; margin-bottom: 16px; }
-.add-product-panel { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 18px; margin-bottom: 16px; }
-.add-product-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.add-product-icon { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 12px; background: #eaf8f0; color: #16834a; font-size: 1.1rem; }
-.add-product-title { font-weight: 750; }
-.add-product-description { margin-top: 3px; color: var(--product-muted); font-size: .83rem; }
-.add-product-switch { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.add-product-switch .form-check-input { width: 2.5em; height: 1.3em; margin: 0; cursor: pointer; }
-.add-product-switch .form-check-input:checked { background-color: #16834a; border-color: #16834a; }
-.add-product-switch .form-check-label { cursor: pointer; font-size: .9rem; font-weight: 650; }
+
+
+
+
+
+
+
+
+
 .simple-product-panel { padding: 18px; margin-bottom: 16px; border-color: #dce9ff; }
 .results-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 24px 2px 12px; }
 .results-heading h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
@@ -401,8 +461,8 @@ export default {
     .product-search { align-items: stretch; flex-wrap: wrap; }
     .product-search .form-control { flex: 1 1 100%; }
     .search-submit { width: 100%; }
-    .add-product-panel { align-items: flex-start; flex-direction: column; padding: 14px; }
-    .add-product-switch { width: 100%; justify-content: space-between; }
+
+
     .product-item { padding: 13px 11px; gap: 7px; }
     .product-avatar { flex-basis: 36px; height: 36px; border-radius: 11px; }
     .product-meta { flex-direction: column; gap: 4px; }

@@ -168,13 +168,40 @@
                     <label for="status">Статус</label>
                 </div>
 
-                <!-- Тип доставки: кнопки меняют только form.status -->
-                <div class="delivery-type-switch mb-3" role="group" aria-label="Тип доставки">
+                <!-- Флаг фактически состоявшейся доставки располагается перед выбором типа -->
+                <label class="already-delivered-toggle mb-3" for="is_already_delivered">
+                    <input
+                        id="is_already_delivered"
+                        v-model="form.is_already_delivered"
+                        class="form-check-input"
+                        type="checkbox"
+                        @change="handleAlreadyDeliveredChange"
+                    >
+                    <span class="already-delivered-toggle__content">
+                        <strong>Доставка уже совершена</strong>
+                        <small>
+                            При включении автоматически выбирается фактическая доставка.
+                        </small>
+                    </span>
+                    <span class="already-delivered-toggle__check" aria-hidden="true">
+                        <i class="fa-solid fa-check"></i>
+                    </span>
+                </label>
+
+                <!-- Тип доставки: блок блокируется, если доставка уже совершена -->
+                <div
+                    class="delivery-type-switch mb-3"
+                    :class="{ 'is-locked': form.is_already_delivered }"
+                    role="group"
+                    aria-label="Тип доставки"
+                    :aria-disabled="form.is_already_delivered"
+                >
                     <button
                         type="button"
                         class="btn delivery-type-switch__button"
                         :class="{ 'is-active': form.status === 'pending' }"
                         :aria-pressed="form.status === 'pending'"
+                        :disabled="form.is_already_delivered"
                         @click="setDeliveryStatus('pending')"
                     >
                         <i class="fa-solid fa-truck-fast me-2"></i>
@@ -185,6 +212,7 @@
                         class="btn delivery-type-switch__button"
                         :class="{ 'is-active': form.status === 'planned' }"
                         :aria-pressed="form.status === 'planned'"
+                        :disabled="form.is_already_delivered"
                         @click="setDeliveryStatus('planned')"
                     >
                         <i class="fa-regular fa-calendar-check me-2"></i>
@@ -202,8 +230,8 @@
                         :required="true"
                         class="mb-2"
                     />
-                    <small class="text-muted">
-                        Выберите тип доставки кнопкой выше. Кнопки меняют только статус сделки.
+                    <small class="text-muted d-block mb-2">
+                        Выберите тип доставки кнопкой выше. При установленной галочке тип зафиксирован как фактический.
                     </small>
                 </div>
 
@@ -414,6 +442,11 @@ export default {
             delete this.form.planned_delivery_date
         }
 
+        // Если флаг уже сохранён, тип доставки всегда должен быть фактическим.
+        if (this.form.is_already_delivered) {
+            this.form.status = 'pending'
+        }
+
         this.updateOfflineCount();
     },
     mounted() {
@@ -448,6 +481,9 @@ export default {
                 receipt_is_lost: draft.receipt_is_lost ?? false,
                 is_already_delivered: draft.is_already_delivered ?? false
             }
+            if (this.form.is_already_delivered) {
+                this.form.status = 'pending'
+            }
 
             this.agentName = draft.agent?.name || ''
             this.customerName = draft.customer?.name || ''
@@ -461,6 +497,13 @@ export default {
             delete this.form.planned_delivery_date
             this.isEdit = true
             this.tab = 'main'
+        },
+
+        // Флаг уже совершённой доставки принудительно выбирает фактический тип.
+        handleAlreadyDeliveredChange() {
+            if (this.form.is_already_delivered) {
+                this.form.status = 'pending'
+            }
         },
 
         // Кнопки типа доставки изменяют исключительно статус сделки.
@@ -864,6 +907,82 @@ export default {
     box-shadow: inset 0 0 0 1px var(--mp-blue);
 }
 
+/* Отдельный флаг уже состоявшейся доставки */
+.sale-form .already-delivered-toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: relative;
+    padding: 13px 15px;
+    border: 1px solid #b9e4cc;
+    border-radius: 12px;
+    background: #f0fbf5;
+    cursor: pointer;
+    transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+
+.sale-form .already-delivered-toggle:hover {
+    border-color: #75c69a;
+    background: #e8f8ef;
+}
+
+.sale-form .already-delivered-toggle .form-check-input {
+    flex: 0 0 19px;
+    width: 19px;
+    height: 19px;
+    margin: 0;
+    border-color: #79b995;
+    cursor: pointer;
+}
+
+.sale-form .already-delivered-toggle .form-check-input:checked {
+    border-color: #168252;
+    background-color: #168252;
+}
+
+.sale-form .already-delivered-toggle__content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.sale-form .already-delivered-toggle__content strong {
+    color: #176b45;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.sale-form .already-delivered-toggle__content small {
+    color: #638372;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.sale-form .already-delivered-toggle__check {
+    display: grid;
+    place-items: center;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    color: #168252;
+    background: #d9f3e4;
+    border-radius: 9px;
+    opacity: .55;
+    transition: opacity .18s ease, transform .18s ease;
+}
+
+.sale-form .already-delivered-toggle:has(.form-check-input:checked) {
+    border-color: #58b783;
+    box-shadow: inset 0 0 0 1px rgba(22, 130, 82, .12);
+}
+
+.sale-form .already-delivered-toggle:has(.form-check-input:checked) .already-delivered-toggle__check {
+    opacity: 1;
+    transform: scale(1.05);
+}
+
 .sale-form .supplier-contribution-preview {
     padding: 14px 16px;
     border: 1px solid #b9e4cc;
@@ -978,5 +1097,18 @@ export default {
     }
 }
 
-</style>
 
+/* Заблокированный переключатель типа доставки при установленном флаге */
+.sale-form .delivery-type-switch.is-locked {
+    opacity: .58;
+    filter: grayscale(.25);
+    cursor: not-allowed;
+}
+
+.sale-form .delivery-type-switch.is-locked .delivery-type-switch__button {
+    cursor: not-allowed;
+    pointer-events: none;
+    box-shadow: none;
+}
+
+</style>
