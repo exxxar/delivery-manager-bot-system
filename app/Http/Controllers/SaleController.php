@@ -1783,6 +1783,8 @@ class SaleController extends Controller
             || ($data["need_automatic_naming"] ?? false) === true;
         unset($data["need_automatic_naming"]);
 
+        $isAlreadyDelivered = filter_var($data["is_already_delivered"] ?? false, FILTER_VALIDATE_BOOLEAN);
+
         $botUser = $request->botUser ?? null;
 
         $data["total_price"] = $data["total_price"] ?? 0;
@@ -1844,6 +1846,10 @@ class SaleController extends Controller
         // 🔹 Защита: если у ботюзера нет агента
         if (is_null($sale->agent_id) && $botUser) {
             $sale->agent_id = $botUser->agent?->id ?? null;
+        }
+
+        if ($isAlreadyDelivered) {
+            $data["status"] = "completed";
         }
 
         $sale->update($data);
