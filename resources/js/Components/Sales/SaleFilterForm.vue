@@ -46,7 +46,10 @@ import ProductCategoryList from "@/Components/ProductCategory/ProductCategoryLis
                     <li><a class="dropdown-item" @click="changeSort('total_price')">Сумма</a></li>
                 </ul>
             </div>
+
+            <slot name="actions"></slot>
         </div>
+
 
 
         <!-- Модалка фильтрации -->

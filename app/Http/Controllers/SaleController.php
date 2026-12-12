@@ -21,7 +21,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
 use Telegram\Bot\FileUpload\InputFile;
@@ -57,6 +56,7 @@ class SaleController extends Controller
             'view' => ['sometimes', 'in:summary,day'],
             'date' => ['required_if:view,day', 'nullable', 'date'],
             'include_unfinished' => ['sometimes', 'boolean'],
+            'all_statuses' => ['sometimes', 'boolean'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
@@ -65,6 +65,8 @@ class SaleController extends Controller
         $mode = $validated['mode'] ?? 'planned';
         $view = $validated['view'] ?? 'summary';
         $includeUnfinished = $request->boolean('include_unfinished') && $mode === 'planned';
+        // all_statuses применяется только к списку конкретного дня, не к сводке календаря.
+        $allStatuses = $request->boolean('all_statuses') && $view === 'day';
         $dateFrom = Carbon::parse($validated['date_from'])->startOfDay();
         $dateTo = Carbon::parse($validated['date_to'])->endOfDay();
         $dateColumn = 'actual_delivery_date';
@@ -73,7 +75,10 @@ class SaleController extends Controller
             ->whereNotNull($dateColumn)
             ->whereBetween($dateColumn, [$dateFrom, $dateTo]);
 
-        if ($mode === 'actual') {
+        if ($allStatuses) {
+            // Не ограничиваем статус: в выборку входят все сделки за день,
+            // включая completed и rejected.
+        } elseif ($mode === 'actual') {
             $query->where('status', 'completed');
         } elseif ($includeUnfinished) {
             $query->whereIn('status', ['planned', 'pending', 'assigned', 'delivered']);
@@ -165,14 +170,6 @@ class SaleController extends Controller
         ]);
     }
 
-    /**
-     * Планировщик доставок.
-     *
-     * view=summary — лёгкая месячная сводка без загрузки моделей сделок;
-     * view=day     — постраничный список сделок за выбранную дату;
-     * view=agent   — постраничный список сделок выбранного администратора;
-     * view=legacy  — прежний формат ответа для обратной совместимости.
-     */
     public function planning(Request $request)
     {
         $botUser = $request->botUser;
@@ -188,6 +185,7 @@ class SaleController extends Controller
             'date_to' => ['required', 'date', 'after_or_equal:date_from'],
             'mode' => ['sometimes', 'in:planned,actual'],
             'include_unfinished' => ['sometimes', 'boolean'],
+            'all_statuses' => ['sometimes', 'boolean'],
             'view' => ['sometimes', 'in:summary,day,agent,legacy'],
             'date' => ['required_if:view,day', 'nullable', 'date'],
             'agent_id' => ['required_if:view,agent', 'nullable', 'integer', 'min:0'],
@@ -198,37 +196,31 @@ class SaleController extends Controller
         $mode = $validated['mode'] ?? 'planned';
         $view = $validated['view'] ?? 'summary';
         $includeUnfinished = $request->boolean('include_unfinished') && $mode === 'planned';
-
+        // Полный набор статусов используется только для списка выбранного дня.
+        $allStatuses = $request->boolean('all_statuses') && $view === 'day';
 
         $dateFrom = Carbon::parse($validated['date_from'])->startOfDay();
         $dateTo = Carbon::parse($validated['date_to'])->endOfDay();
 
-// Календарь использует actual_delivery_date для обоих режимов.
+        // Для обоих режимов используем единственную дату доставки.
+        // Раздел планируемых/фактических определяется только статусом.
         $dateColumn = 'actual_delivery_date';
 
         $agent = Agent::where('user_id', $botUser->id)->first();
-
 
         $baseQuery = Sale::query()
             ->whereNotNull($dateColumn)
             ->whereBetween($dateColumn, [$dateFrom, $dateTo]);
 
-        if ($mode === 'actual') {
+        if ($allStatuses) {
+            // Все статусы за выбранную дату, включая завершённые и отклонённые.
+        } elseif ($mode === 'actual') {
             $baseQuery->where('status', 'completed');
+        } elseif ($includeUnfinished) {
+            $baseQuery->whereIn('status', ['planned', 'pending', 'assigned', 'delivered']);
         } else {
-            // Все планируемые задачи обязательно попадают в выборку.
-            if ($includeUnfinished) {
-                $baseQuery->whereIn('status', [
-                    'planned',
-                    'pending',
-                    'assigned',
-                    'delivered',
-                ]);
-            } else {
-                $baseQuery->where('status', 'planned');
-            }
+            $baseQuery->where('status', 'planned');
         }
-
 
         // Сохраняем прежнюю область видимости агента.
         if ($botUser->role == RoleEnum::AGENT->value) {
@@ -545,7 +537,6 @@ class SaleController extends Controller
                 $dateTo,
             ])
             ->whereNotNull('total_price')
-            ->where("status","!=","planned")
             ->groupBy(
                 'agent_id',
                 'supplier_id',
@@ -579,7 +570,6 @@ class SaleController extends Controller
                 ->where('agent_id', $group->agent_id)
                 ->where('supplier_id', $group->supplier_id)
                 ->where('total_price', $group->getRawOriginal('total_price'))
-                ->where("status","!=","planned")
                 ->whereDate('actual_delivery_date', $group->delivery_date)
                 ->whereBetween('actual_delivery_date', [
                     $dateFrom,
@@ -1135,7 +1125,6 @@ class SaleController extends Controller
             ->findOrFail($id);
 
         $sale->verified_at = Carbon::now();
-        $sale->status = 'completed';
         $sale->save();
 
         $agent = Agent::query()
@@ -1158,9 +1147,6 @@ class SaleController extends Controller
             ->with(["user"])
             ->where("id", $sale->agent_id)
             ->first();
-
-        $sale->status = "pending";
-        $sale->save();
 
         UserLog::log(
             "❌ Старший администратор выявил ошибку в вашей заявке №$sale->id ($sale->total_price руб.)",
@@ -1293,7 +1279,6 @@ class SaleController extends Controller
 
         $data = $request->all();
 
-
         // Старое поле оставляем в БД для совместимости, но больше не используем.
         unset($data['planned_delivery_date']);
 
@@ -1308,13 +1293,7 @@ class SaleController extends Controller
             'actual_delivery_date' => 'nullable|date',
             'agent_id' => 'nullable|exists:agents,id',
             'customer_id' => 'nullable|exists:customers,id',
-            'status' => [
-                'sometimes',
-                'string',
-                Rule::in(['pending', 'planned', 'assigned', 'delivered', 'completed', 'rejected']),
-            ],
         ]);
-
 
         // 🔹 Обработка файла
         $fileLink = "";
@@ -1343,13 +1322,13 @@ class SaleController extends Controller
             $data["actual_delivery_date"] = Carbon::parse($data["actual_delivery_date"])->format('Y-m-d H:i:s');
         }
 
-
         // Дата хранится только в actual_delivery_date.
         // При создании с датой это планируемая доставка, если явно не отмечена завершённой.
         if ($isAlreadyDelivered) {
             $data["status"] = "completed";
+        } elseif (!empty($validated["actual_delivery_date"])) {
+            $data["status"] = "planned";
         }
-
 
         // 🔹 🔥 ГЛАВНЫЙ ФИКС: безопасная загрузка продукта
         $product = Product::find($data["product_id"]);
@@ -1783,8 +1762,6 @@ class SaleController extends Controller
             || ($data["need_automatic_naming"] ?? false) === true;
         unset($data["need_automatic_naming"]);
 
-        $isAlreadyDelivered = filter_var($data["is_already_delivered"] ?? false, FILTER_VALIDATE_BOOLEAN);
-
         $botUser = $request->botUser ?? null;
 
         $data["total_price"] = $data["total_price"] ?? 0;
@@ -1846,10 +1823,6 @@ class SaleController extends Controller
         // 🔹 Защита: если у ботюзера нет агента
         if (is_null($sale->agent_id) && $botUser) {
             $sale->agent_id = $botUser->agent?->id ?? null;
-        }
-
-        if ($isAlreadyDelivered) {
-            $data["status"] = "completed";
         }
 
         $sale->update($data);
@@ -1984,8 +1957,8 @@ class SaleController extends Controller
     }
 
     /**
-     * Напоминания: предстоящие сделки, архив просроченных незакрытых сделок
-     * и личные заметки текущего пользователя.
+     * Напоминания: сделки текущего агента и личные заметки текущего пользователя.
+     * Сделки ограничены Agent текущего пользователя, заметки — user_id текущего пользователя.
      */
     public function upcomingReminders(Request $request)
     {
@@ -1997,69 +1970,62 @@ class SaleController extends Controller
 
         $dateFrom = now()->startOfDay();
         $dateTo = $dateFrom->copy()->addDays(30)->endOfDay();
-        $archiveDateFrom = now()->startOfMonth()->startOfDay();
-        $archiveDateTo = now()->endOfDay();
 
+        // Личные заметки всегда доступны пользователю, даже если у него нет Agent.
         $notes = PersonalCalendarNote::query()
             ->where('user_id', $botUser->id)
             ->whereBetween('note_date', [$dateFrom->toDateString(), $dateTo->toDateString()])
             ->orderBy('note_date')
             ->orderBy('id')
             ->get([
-                'id', 'sale_id', 'note_date', 'title', 'body', 'priority', 'is_completed',
+                'id',
+                'sale_id',
+                'note_date',
+                'title',
+                'body',
+                'priority',
+                'is_completed',
             ]);
 
         $agent = Agent::where('user_id', $botUser->id)->first();
 
+        // Без Agent не показываем сделки, но личные заметки всё равно возвращаем.
         if (!$agent) {
             return response()->json([
                 'agent_id' => null,
                 'date_from' => $dateFrom->toDateString(),
                 'date_to' => $dateTo->toDateString(),
-                'archive_date_from' => $archiveDateFrom->toDateString(),
-                'archive_date_to' => $archiveDateTo->toDateString(),
                 'count' => 0,
                 'notes_count' => $notes->count(),
-                'archive_count' => 0,
                 'sales' => [],
-                'archived_sales' => [],
                 'notes' => $notes,
             ]);
         }
 
         $sales = Sale::query()
             ->where('agent_id', $agent->id)
-            ->where('status', 'planned')
+            ->whereIn('status', ['planned'])
             ->whereNotNull('actual_delivery_date')
             ->whereBetween('actual_delivery_date', [$dateFrom, $dateTo])
             ->orderBy('actual_delivery_date')
             ->orderBy('id')
-            ->get(['id', 'title', 'status', 'actual_delivery_date', 'agent_id']);
-
-        $archivedSales = Sale::query()
-            ->where('agent_id', $agent->id)
-            // Закрытые и отклонённые сделки в архив просрочки не попадают.
-            ->whereNotIn('status', ['completed', 'rejected'])
-            ->whereNotNull('actual_delivery_date')
-            ->whereBetween('actual_delivery_date', [$archiveDateFrom, $archiveDateTo])
-            // Дата должна быть строго раньше сегодняшнего дня.
-            ->whereDate('actual_delivery_date', '<', now()->toDateString())
-            ->orderBy('actual_delivery_date')
-            ->orderBy('id')
-            ->get(['id', 'title', 'status', 'actual_delivery_date', 'agent_id']);
+            ->get([
+                'id',
+                'title',
+                'status',
+                'actual_delivery_date',
+                'agent_id',
+            ]);
 
         return response()->json([
             'agent_id' => (int) $agent->id,
             'date_from' => $dateFrom->toDateString(),
             'date_to' => $dateTo->toDateString(),
-            'archive_date_from' => $archiveDateFrom->toDateString(),
-            'archive_date_to' => $archiveDateTo->toDateString(),
             'count' => $sales->count(),
             'notes_count' => $notes->count(),
-            'archive_count' => $archivedSales->count(),
             'sales' => $sales,
-            'archived_sales' => $archivedSales,
             'notes' => $notes,
         ]);
     }
+
 }

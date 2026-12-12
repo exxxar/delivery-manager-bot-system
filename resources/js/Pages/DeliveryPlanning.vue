@@ -1,491 +1,27 @@
 <template>
     <section class="delivery-planning" :class="{ 'is-dark': isDark }">
-        <header class="dp-header">
-            <div class="dp-heading">
-                <span class="dp-heading__icon"><i class="fa-solid fa-calendar-days"></i></span>
-                <div>
-                    <div class="dp-eyebrow">Управление доставками</div>
-                    <h1>Планировщик</h1>
-                    <p>Планируемые и завершённые доставки, а также ваши личные задачи</p>
-                </div>
-            </div>
-            <div class="dp-header__actions">
-                <button class="dp-btn dp-btn--light" type="button" @click="goToday">
-                    <i class="fa-solid fa-calendar-day"></i> Сегодня
-                </button>
-                <button class="dp-btn dp-btn--primary" type="button" @click="openNewNote">
-                    <i class="fa-solid fa-plus"></i> Личная заметка
-                </button>
-            </div>
-        </header>
-
-        <div class="dp-summary">
-            <div class="dp-stat">
-                <span class="dp-stat__icon dp-stat__icon--blue"><i class="fa-solid fa-truck-fast"></i></span>
-                <span><strong>{{ planningTotal }}</strong><small>Доставок в периоде</small></span>
-            </div>
-            <div class="dp-stat">
-                <span class="dp-stat__icon dp-stat__icon--violet"><i class="fa-regular fa-note-sticky"></i></span>
-                <span><strong>{{ notesStore.items.length }}</strong><small>Моих заметок</small></span>
-            </div>
-            <div class="dp-stat">
-                <span class="dp-stat__icon dp-stat__icon--green"><i class="fa-solid fa-check"></i></span>
-                <span><strong>{{ completedNotesCount }}</strong><small>Выполнено</small></span>
-            </div>
-            <div class="dp-stat">
-                <span class="dp-stat__icon dp-stat__icon--orange"><i class="fa-solid fa-bell"></i></span>
-                <span><strong>{{ urgentNotesCount }}</strong><small>Срочных заметок</small></span>
-            </div>
-        </div>
-
-        <div class="dp-toolbar">
-            <div class="dp-tabs" role="tablist" aria-label="Вид планировщика">
-                <button type="button" :class="{ active: activeView === 'calendar' }" @click="activeView = 'calendar'">
-                    <i class="fa-regular fa-calendar"></i><span>Календарь</span>
-                </button>
-                <button type="button" :class="{ active: activeView === 'date' }" @click="activeView = 'date'">
-                    <i class="fa-solid fa-list"></i><span>По датам</span>
-                </button>
-                <button type="button" :class="{ active: activeView === 'agent' }" @click="activeView = 'agent'">
-                    <i class="fa-solid fa-users"></i><span>По администраторам</span>
-                </button>
-            </div>
-
-            <div class="dp-mode-switch" role="group" aria-label="Тип доставок">
-                <button
-                    type="button"
-                    :class="{ active: planningMode === 'planned' }"
-                    :aria-pressed="planningMode === 'planned'"
-                    @click="setPlanningMode('planned')"
-                >
-                    <i class="fa-regular fa-calendar-check"></i>
-                    <span>Планируемые</span>
-                </button>
-                <button
-                    type="button"
-                    :class="{ active: planningMode === 'actual' }"
-                    :aria-pressed="planningMode === 'actual'"
-                    @click="setPlanningMode('actual')"
-                >
-                    <i class="fa-solid fa-truck-fast"></i>
-                    <span>Актуальные</span>
-                </button>
-            </div>
-
-            <label v-if="activeView === 'calendar' && planningMode === 'planned'" class="dp-unfinished-toggle">
-                <input v-model="includeUnfinishedSales" type="checkbox">
-                <span class="dp-unfinished-toggle__box"><i class="fa-solid fa-check"></i></span>
-                <span>Отображать незавершённые сделки</span>
-            </label>
-
-            <div class="dp-month-nav">
-                <button type="button" aria-label="Предыдущий месяц" @click="changeMonth(-1)"><i
-                    class="fa-solid fa-chevron-left"></i></button>
-                <strong>{{ monthLabel }}</strong>
-                <button type="button" aria-label="Следующий месяц" @click="changeMonth(1)"><i
-                    class="fa-solid fa-chevron-right"></i></button>
-            </div>
-        </div>
-
+        <PlannerHeader :vm="plannerVm" />
+        <PlannerToolbar :vm="plannerVm" />
         <div v-if="salesStore.planningLoading || notesStore.loading" class="dp-loading dp-loading--inline">
             <span class="dp-spinner"></span> Обновляем сводку…
         </div>
 
-        <!-- МЕСЯЧНЫЙ КАЛЕНДАРЬ -->
-        <div v-if="activeView === 'calendar'" class="dp-calendar">
-            <div v-if="activeCalendarAgentId !== null" class="dp-agent-calendar-filter">
-                <div><i class="fa-solid fa-filter"></i> На календаре только продажи: <strong>{{
-                        activeCalendarAgentName
-                    }}</strong><small v-if="agentCalendarLoading"> · обновляем…</small></div>
-                <button type="button" @click="clearAgentCalendarFilter"><i class="fa-solid fa-xmark"></i> Показать всех
-                </button>
-            </div>
-            <div class="dp-weekdays">
-                <span v-for="day in weekDays" :key="day">{{ day }}</span>
-            </div>
-            <div class="dp-calendar__grid">
-                <button
-                    v-for="day in calendarDays"
-                    :key="day.date"
-                    type="button"
-                    class="dp-day"
-                    :class="{
-                            'is-outside': !day.inMonth,
-                            'is-today': day.isToday,
-                            'is-overdue': day.isOverdue,
-                            'has-items': day.salesCount || day.notes.length,
-                            'has-overdue-warning': day.overdueLevel === 'warning',
-                            'has-overdue-critical': day.overdueLevel === 'critical'
-                        }"
-                    :title="day.overdueLevel === 'critical'
-                        ? 'Есть просроченные сделки более чем на 5 дней'
-                        : day.overdueLevel === 'warning'
-                            ? 'Есть просроченные сделки на 1–5 дней'
-                            : ''"
-                    @click="openDay(day.date)"
-                >
-                        <span class="dp-day__top">
-                            <b>{{ day.dayNumber }}</b>
-                            <span v-if="day.salesCount" class="dp-day__count">{{ day.salesCount }} достав.</span>
-                        </span>
-                    <span v-if="day.salesCount" class="dp-day__sales">
-                            <span class="dp-delivery-chip">
-                                <i class="fa-solid fa-truck"></i>{{ day.salesCount }} доставок · открыть
-                            </span>
-                            <small v-if="day.overdueWarningCount" class="dp-overdue-hint dp-overdue-hint--warning">
-                                Просрочено 1–5 дн.: {{ day.overdueWarningCount }}
-                            </small>
-                            <small v-if="day.overdueCriticalCount" class="dp-overdue-hint dp-overdue-hint--critical">
-                                Просрочено более 5 дн.: {{ day.overdueCriticalCount }}
-                            </small>
-                        </span>
-                    <span v-if="day.notes.length" class="dp-day__notes">
-                            <span
-                                v-for="note in day.notes.slice(0, 3)"
-                                :key="note.id"
-                                class="dp-note-dot"
-                                :class="[`priority-${note.priority}`, { completed: note.is_completed }]"
-                                :title="note.title"
-                            ></span>
-                            <small>{{ day.notes.length }} замет.</small>
-                        </span>
-                    <span v-if="!day.salesCount && !day.notes.length" class="dp-day__empty">—</span>
-                </button>
-            </div>
-            <div class="dp-legend">
-                <span><i class="dp-legend__dot dp-legend__dot--delivery"></i> {{
-                        planningMode === 'planned' ? 'Планируемая доставка' : 'Фактическая доставка'
-                    }}</span>
-                <span><i class="dp-legend__dot dp-legend__dot--normal"></i> Обычная заметка</span>
-                <span><i class="dp-legend__dot dp-legend__dot--important"></i> Важная</span>
-                <span><i class="dp-legend__dot dp-legend__dot--urgent"></i> Срочная</span>
-                <span v-if="includeUnfinishedSales"><i class="dp-legend__dot dp-legend__dot--overdue-warning"></i> Просрочка 1–5 дней</span>
-                <span v-if="includeUnfinishedSales"><i class="dp-legend__dot dp-legend__dot--overdue-critical"></i> Просрочка более 5 дней</span>
-            </div>
-        </div>
-
-        <!-- СПИСОК ПО ДАТАМ -->
-        <div v-else-if="activeView === 'date'" class="dp-groups">
-            <article v-for="group in dateGroups" :key="group.date" class="dp-group">
-                <button class="dp-group__heading" type="button" @click="openDay(group.date)">
-                    <span class="dp-group__date"><b>{{
-                            formatDayNumber(group.date)
-                        }}</b><span>{{ formatWeekday(group.date) }}</span></span>
-                    <span class="dp-group__meta">{{ group.count }} доставок · {{ notesForDate(group.date).length }} заметок</span>
-                    <i class="fa-solid fa-chevron-right"></i>
-                </button>
-                <div class="dp-group__sales">
-                    <div v-for="note in notesForDate(group.date)" :key="`note-${note.id}`" class="dp-note-row"
-                         :class="`priority-${note.priority}`">
-                        <i class="fa-regular fa-note-sticky"></i><span :class="{ 'is-completed': note.is_completed }">{{
-                            note.title
-                        }}</span><small>{{ priorityLabel(note.priority) }}</small>
-                    </div>
-                    <div v-if="!group.count && !notesForDate(group.date).length" class="dp-inline-empty">На эту дату нет
-                        доставок и заметок.
-                    </div>
-                </div>
-            </article>
-            <div v-if="!dateGroups.length" class="dp-empty-state"><i class="fa-regular fa-calendar-xmark"></i><strong>Доставок
-                пока нет</strong><span>{{
-                    planningMode === 'planned' ? 'В этом месяце нет сделок со статусом «Планируется».' : 'В этом месяце нет завершённых доставок.'
-                }}</span></div>
-        </div>
-
-        <!-- ГРУППИРОВКА ПО АДМИНИСТРАТОРАМ -->
-        <div v-else class="dp-groups">
-            <article v-for="agent in agentGroups" :key="agent.agent_id ?? 'without-agent'" class="dp-agent-group">
-                <div class="dp-agent-group__heading-row">
-                    <button type="button" class="dp-agent-group__toggle" @click="openAgent(agent)">
-                        <header>
-                            <span class="dp-agent-avatar"><i class="fa-solid fa-user"></i></span>
-                            <div><strong>{{ agent.agent_name }}</strong><small>{{ agent.count }} доставок</small></div>
-                            <i class="fa-solid"
-                               :class="selectedAgentId === (agent.agent_id ?? 0) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
-                        </header>
-                    </button>
-                    <button
-                        type="button"
-                        class="dp-btn dp-btn--calendar-agent"
-                        :class="{ active: activeCalendarAgentId === (agent.agent_id ?? 0) }"
-                        @click.stop="showAgentOnCalendar(agent)"
-                    >
-                        <i class="fa-regular fa-calendar-check"></i>
-                        {{
-                            activeCalendarAgentId === (agent.agent_id ?? 0) ? 'Уже на календаре' : 'Отобразить на календаре'
-                        }}
-                    </button>
-                </div>
-                <div v-if="selectedAgentId === (agent.agent_id ?? 0)" class="dp-agent-group__sales">
-                    <div v-if="selectedAgentLoading" class="dp-inline-loading"><span class="dp-spinner"></span>
-                        Загружаем сделки…
-                    </div>
-                    <template v-else>
-                        <div v-for="sale in selectedAgentSales" :key="sale.id" class="dp-sale-row">
-                            <div><strong>{{
-                                    sale.title || `Сделка #${sale.id}`
-                                }}</strong><small>{{ formatDate(saleDate(sale)) }} · #{{ sale.id }}</small></div>
-                            <span class="dp-status"
-                                  :class="`status-${sale.status}`">{{ saleStatuses[sale.status] || sale.status }}</span>
-                            <button type="button" class="dp-icon-btn" title="Редактировать сделку"
-                                    @click="editSale(sale)"><i class="fa-regular fa-pen-to-square"></i></button>
-                            <button type="button" class="dp-icon-btn dp-icon-btn--danger"
-                                    title="Удалить сделку" @click.stop="requestSaleDelete(sale)">
-                                <i class="fa-regular fa-trash-can"></i>
-                            </button>
-                        </div>
-                        <div v-if="!selectedAgentSales.length" class="dp-inline-empty">Сделок нет.</div>
-                        <div v-if="selectedAgentData && selectedAgentData.current_page < selectedAgentData.last_page"
-                             class="dp-load-more">
-                            <button type="button" class="dp-btn dp-btn--light dp-btn--small"
-                                    @click="loadAgentPage(selectedAgentData.current_page + 1)">Показать ещё
-                            </button>
-                        </div>
-                    </template>
-                </div>
-            </article>
-            <div v-if="!agentGroups.length" class="dp-empty-state"><i class="fa-solid fa-users"></i><strong>Нет доставок
-                по администраторам</strong><span>{{
-                    planningMode === 'planned' ? 'Укажите дату доставки и установите статус «Планируется».' : 'В этом периоде нет завершённых доставок с указанной датой.'
-                }}</span></div>
-        </div>
-
-        <!-- ДЕТАЛИ ВЫБРАННОГО ДНЯ -->
-        <div v-if="selectedDate" class="dp-overlay" @click.self="selectedDate = null">
-            <section class="dp-modal dp-modal--wide" role="dialog" aria-modal="true"
-                     :aria-label="`План на ${formatDate(selectedDate)}`">
-                <header class="dp-modal__header">
-                    <div><span class="dp-eyebrow">План на день</span>
-                        <h2>{{ formatLongDate(selectedDate) }}</h2></div>
-                    <button type="button" class="dp-close" aria-label="Закрыть" @click="selectedDate = null"><i
-                        class="fa-solid fa-xmark"></i></button>
-                </header>
-                <div class="dp-modal__body">
-                    <div class="dp-section-title">
-                        <div><i class="fa-solid fa-truck-fast"></i><strong>Доставки</strong><small>{{
-                                selectedDayData?.total ?? selectedDaySales.length
-                            }}</small></div>
-                        <button type="button" class="dp-btn dp-btn--small dp-btn--primary" @click="openNewSale">
-                            <i class="fa-solid fa-plus"></i> Добавить продажу
-                        </button>
-                    </div>
-                    <div v-if="selectedDayLoading" class="dp-inline-loading"><span class="dp-spinner"></span> Загружаем
-                        доставки за день…
-                    </div>
-                    <div v-else-if="selectedDaySales.length" class="dp-sale-cards">
-                        <div
-                            v-for="sale in (selectedDate ? selectedDaySales : [])"
-                            :key="sale.id"
-                            class="dp-sale-card-wrap"
-                            :class="{ 'is-target-sale': Number(sale.id) === targetSaleId }"
-                            :data-sale-id="sale.id"
-                        >
-                            <SaleCard
-                                :sale="sale"
-                                :field_visible="{}"
-                                :saleStatuses="saleStatuses"
-                                @toggle-selection="selectedSaleId = $event"
-                                @open-comments="$emit('open-sale-comments', $event)"
-                            >
-                                <template #actions>
-                                    <button type="button" class="sale-card__menu-button" title="Редактировать"
-                                            @click.stop="editSale(sale)"><i class="fa-solid fa-pen"></i></button>
-                                    <button type="button" class="sale-card__menu-button dp-delete-card-button"
-                                            title="Удалить сделку" @click.stop="requestSaleDelete(sale)">
-                                        <i class="fa-regular fa-trash-can"></i>
-                                    </button>
-                                </template>
-                            </SaleCard>
-                        </div>
-                    </div>
-                    <div v-else-if="!selectedDayLoading" class="dp-inline-empty">На эту дату доставок нет.</div>
-                    <div v-if="selectedDayData && selectedDayData.current_page < selectedDayData.last_page"
-                         class="dp-load-more">
-                        <button type="button" class="dp-btn dp-btn--light dp-btn--small" :disabled="selectedDayLoading"
-                                @click="loadDayPage(selectedDayData.current_page + 1)">Показать ещё
-                        </button>
-                    </div>
-
-                    <div class="dp-section-title dp-section-title--notes">
-                        <div><i class="fa-regular fa-note-sticky"></i><strong>Мои
-                            заметки</strong><small>{{ selectedDayNotes.length }}</small></div>
-                        <button type="button" class="dp-btn dp-btn--small dp-btn--primary" @click="openNewNote"><i
-                            class="fa-solid fa-plus"></i> Добавить
-                        </button>
-                    </div>
-                    <div v-if="selectedDayNotes.length" class="dp-note-list">
-                        <article v-for="note in selectedDayNotes" :key="note.id" class="dp-note-item"
-                                 :class="[`priority-${note.priority}`, { 'is-completed': note.is_completed }]">
-                            <button type="button" class="dp-note-check"
-                                    :aria-label="note.is_completed ? 'Вернуть в работу' : 'Отметить выполненной'"
-                                    @click="toggleNote(note)"><i
-                                :class="note.is_completed ? 'fa-solid fa-check-circle' : 'fa-regular fa-circle'"></i>
-                            </button>
-                            <div class="dp-note-item__content">
-                                <div class="dp-note-item__title"><strong>{{ note.title }}</strong><span
-                                    class="dp-priority"
-                                    :class="`priority-${note.priority}`">{{ priorityLabel(note.priority) }}</span></div>
-                                <p v-if="note.body">{{ note.body }}</p><small v-if="note.sale">Связана со сделкой
-                                #{{ note.sale.id }} · {{ note.sale.title }}</small></div>
-                            <div class="dp-note-item__actions">
-                                <button type="button" title="Изменить" @click="editNote(note)"><i
-                                    class="fa-regular fa-pen-to-square"></i></button>
-                                <button type="button" title="Удалить" @click="deleteNote(note)"><i
-                                    class="fa-regular fa-trash-can"></i></button>
-                            </div>
-                        </article>
-                    </div>
-                    <div v-else class="dp-inline-empty">На этот день личных заметок нет.</div>
-                </div>
-            </section>
-        </div>
-
-        <!-- КАРТОЧКА СДЕЛКИ, ОТКРЫТАЯ ИЗ НАПОМИНАНИЯ -->
-        <div v-if="saleCardModalOpen && focusedSale" class="dp-overlay dp-overlay--top"
-             @click.self="closeSaleCardModal">
-            <section class="dp-modal dp-modal--sale-card" role="dialog" aria-modal="true"
-                     :aria-label="`Сделка #${focusedSale.id}`">
-                <header class="dp-modal__header">
-                    <div>
-                        <span class="dp-eyebrow">Карточка сделки</span>
-                        <h2>{{ focusedSale.title || `Сделка #${focusedSale.id}` }}</h2>
-                    </div>
-                    <button type="button" class="dp-close" aria-label="Закрыть карточку" @click="closeSaleCardModal"><i
-                        class="fa-solid fa-xmark"></i></button>
-                </header>
-                <div class="dp-modal__body">
-                    <SaleCard
-                        :sale="focusedSale"
-                        :field_visible="{}"
-                        :saleStatuses="saleStatuses"
-                        @toggle-selection="selectedSaleId = $event"
-                        @open-comments="$emit('open-sale-comments', $event)"
-                    >
-                        <template #actions>
-                            <button type="button" class="sale-card__menu-button" title="Редактировать"
-                                    @click.stop="editSale(focusedSale)"><i class="fa-solid fa-pen"></i></button>
-                            <button type="button" class="sale-card__menu-button dp-delete-card-button"
-                                    title="Удалить сделку" @click.stop="requestSaleDelete(focusedSale)">
-                                <i class="fa-regular fa-trash-can"></i>
-                            </button>
-                        </template>
-                    </SaleCard>
-                </div>
-            </section>
-        </div>
-
-        <!-- ПОДТВЕРЖДЕНИЕ УДАЛЕНИЯ СДЕЛКИ -->
-        <div v-if="saleToDelete" class="dp-overlay dp-overlay--top" @click.self="cancelSaleDelete">
-            <section class="dp-modal dp-modal--confirm" role="alertdialog" aria-modal="true"
-                     aria-labelledby="dp-delete-title">
-                <header class="dp-modal__header">
-                    <div>
-                        <span class="dp-eyebrow">Подтверждение действия</span>
-                        <h2 id="dp-delete-title">Удалить сделку?</h2>
-                    </div>
-                    <button type="button" class="dp-close" aria-label="Закрыть"
-                            :disabled="deletingSale" @click="cancelSaleDelete">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </header>
-                <div class="dp-modal__body">
-                    <div class="dp-delete-warning">
-                        <span class="dp-delete-warning__icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
-                        <div>
-                            <strong>{{ saleToDelete.title || `Сделка #${saleToDelete.id}` }}</strong>
-                            <p>Сделка будет удалена. Это действие нельзя отменить.</p>
-                        </div>
-                    </div>
-                    <footer class="dp-modal__footer">
-                        <button type="button" class="dp-btn dp-btn--light"
-                                :disabled="deletingSale" @click="cancelSaleDelete">Отмена
-                        </button>
-                        <button type="button" class="dp-btn dp-btn--danger"
-                                :disabled="deletingSale" @click="confirmSaleDelete">
-                            <i :class="deletingSale ? 'fa-solid fa-spinner fa-spin' : 'fa-regular fa-trash-can'"></i>
-                            {{ deletingSale ? 'Удаляем…' : 'Удалить сделку' }}
-                        </button>
-                    </footer>
-                </div>
-            </section>
-        </div>
-
-        <!-- СОЗДАНИЕ / РЕДАКТИРОВАНИЕ ЛИЧНОЙ ЗАМЕТКИ -->
-        <div v-if="noteModalOpen" class="dp-overlay dp-overlay--top" @click.self="noteModalOpen = false">
-            <section class="dp-modal dp-modal--note" role="dialog" aria-modal="true" aria-label="Личная заметка">
-                <header class="dp-modal__header">
-                    <div><span class="dp-eyebrow">Только для вас</span>
-                        <h2>{{ noteForm.id ? 'Изменить заметку' : 'Новая заметка' }}</h2></div>
-                    <button type="button" class="dp-close" @click="noteModalOpen = false"><i
-                        class="fa-solid fa-xmark"></i></button>
-                </header>
-                <form class="dp-modal__body" @submit.prevent="saveNote">
-                    <label class="dp-field"><span>Дата</span><input v-model="noteForm.note_date" type="date"
-                                                                    class="form-control" required></label>
-                    <label class="dp-field"><span>Заголовок</span><input v-model.trim="noteForm.title" type="text"
-                                                                         class="form-control" maxlength="180"
-                                                                         placeholder="Например, позвонить клиенту"
-                                                                         required></label>
-                    <label class="dp-field"><span>Описание</span><textarea v-model="noteForm.body" class="form-control"
-                                                                           rows="3"
-                                                                           placeholder="Подробности, телефон, что не забыть…"></textarea></label>
-                    <label class="dp-field"><span>Приоритет</span><select v-model="noteForm.priority"
-                                                                          class="form-select">
-                        <option value="normal">Обычный</option>
-                        <option value="important">Важный</option>
-                        <option value="urgent">Срочный</option>
-                    </select></label>
-                    <label class="dp-field"><span>Связать со сделкой <small>(необязательно)</small></span><select
-                        v-model.number="noteForm.sale_id" class="form-select">
-                        <option :value="null">Без привязки</option>
-                        <option v-for="sale in (selectedDate ? selectedDaySales : [])" :key="sale.id" :value="sale.id">
-                            #{{ sale.id }} — {{ sale.title || 'Без названия' }}
-                        </option>
-                    </select></label>
-                    <div class="dp-form-hint"><i class="fa-solid fa-lock"></i> Заметку видите только вы. Она не изменит
-                        дату доставки сделки.
-                    </div>
-                    <footer class="dp-modal__footer">
-                        <button type="button" class="dp-btn dp-btn--light" @click="noteModalOpen = false">Отмена
-                        </button>
-                        <button type="submit" class="dp-btn dp-btn--primary"
-                                :disabled="notesStore.saving || !noteForm.title"><i
-                            class="fa-solid fa-check"></i>{{ notesStore.saving ? 'Сохраняем…' : 'Сохранить заметку' }}
-                        </button>
-                    </footer>
-                </form>
-            </section>
-        </div>
-
-        <!-- РЕДАКТИРОВАНИЕ СДЕЛКИ ЧЕРЕЗ СУЩЕСТВУЮЩУЮ ФОРМУ -->
-        <div v-if="saleFormOpen" class="dp-overlay dp-overlay--top" @click.self="saleFormOpen = false">
-            <section class="dp-modal dp-modal--sale" role="dialog" aria-modal="true" aria-label="Редактирование сделки">
-                <header class="dp-modal__header">
-                    <div>
-                        <span class="dp-eyebrow">{{
-                                editingSale ? `Сделка #${editingSale.id}` : 'Новая продажа'
-                            }}</span>
-                        <h2>{{ editingSale ? 'Редактирование доставки' : 'Создание продажи' }}</h2>
-                    </div>
-                    <button type="button" class="dp-close" @click="saleFormOpen = false"><i
-                        class="fa-solid fa-xmark"></i></button>
-                </header>
-                <div class="dp-modal__body">
-                    <SaleForm
-                        v-if="saleFormOpen"
-                        :initialData="editingSale"
-                        :prefillData="saleFormPrefill"
-                        @saved="onSaleSaved"
-                    />
-                </div>
-            </section>
-        </div>
+        <PlannerCalendar v-if="activeView === 'calendar'" :vm="plannerVm" />
+        <PlannerDateGroups v-else-if="activeView === 'date'" :vm="plannerVm" />
+        <PlannerAgentGroups v-else :vm="plannerVm" />
+        <PlannerDayModal :vm="plannerVm" />
+        <PlannerAuxModals :vm="plannerVm" />
     </section>
 </template>
 
 <script>
-import SaleCard from '../Components/Sales/Forms/SaleCard.vue'
-import SaleForm from '../Components/Sales/SaleForm.vue'
+import PlannerHeader from '../Components/Sales/Planner/PlannerHeader.vue'
+import PlannerToolbar from '../Components/Sales/Planner/PlannerToolbar.vue'
+import PlannerCalendar from '../Components/Sales/Planner/PlannerCalendar.vue'
+import PlannerDateGroups from '../Components/Sales/Planner/PlannerDateGroups.vue'
+import PlannerAgentGroups from '../Components/Sales/Planner/PlannerAgentGroups.vue'
+import PlannerDayModal from '../Components/Sales/Planner/PlannerDayModal.vue'
+import PlannerAuxModals from '../Components/Sales/Planner/PlannerAuxModals.vue'
 import {useSalesStore} from '@/stores/sales'
 import {usePersonalCalendarNotesStore} from '@/stores/personalCalendarNotes'
 
@@ -498,7 +34,7 @@ const parseYmd = value => {
 
 export default {
     name: 'DeliveryPlanning',
-    components: {SaleCard, SaleForm},
+    components: {PlannerHeader, PlannerToolbar, PlannerCalendar, PlannerDateGroups, PlannerAgentGroups, PlannerDayModal, PlannerAuxModals},
     emits: ['open-sale-comments'],
     data() {
         const now = new Date()
@@ -509,6 +45,8 @@ export default {
             activeView: 'calendar',
             planningMode: 'planned', // planned | actual
             includeUnfinishedSales: false,
+            selectedDaySalesMode: 'all',
+            selectedDayDisplayMode: 'table',
             selectedDate: null,
             selectedDayData: null,
             selectedDayLoading: false,
@@ -546,6 +84,9 @@ export default {
         }
     },
     computed: {
+        plannerVm() {
+            return this
+        },
         monthLabel() {
             return new Intl.DateTimeFormat('ru-RU', {month: 'long', year: 'numeric'}).format(this.currentMonth)
                 .replace(/^./, char => char.toUpperCase())
@@ -574,7 +115,6 @@ export default {
                     dayNumber: cursor.getDate(),
                     inMonth: cursor.getMonth() === this.currentMonth.getMonth(),
                     isToday: date === today,
-                    isOverdue: this.planningMode === 'planned' && date < today && this.salesCountForDate(date) > 0,
                     salesCount: this.salesCountForDate(date),
                     overdueWarningCount: overdue.warning,
                     overdueCriticalCount: overdue.critical,
@@ -587,6 +127,10 @@ export default {
         },
         selectedDaySales() {
             return this.selectedDayData?.data || []
+        },
+        // Фильтрация выполняется на backend: здесь показываем весь полученный набор.
+        selectedDaySalesFiltered() {
+            return this.selectedDaySales
         },
         selectedAgentSales() {
             return this.selectedAgentData?.data || []
@@ -659,6 +203,9 @@ export default {
         this.themeObserver?.disconnect()
     },
     methods: {
+        toYmd(date) {
+            return toYmd(date)
+        },
         emptyNoteForm() {
             return {id: null, note_date: toYmd(new Date()), title: '', body: '', priority: 'normal', sale_id: null}
         },
@@ -816,6 +363,12 @@ export default {
             this.selectedDayData = null
             await this.loadDayPage(1)
         },
+        async setSelectedDaySalesMode(mode) {
+            if (!['planned', 'all'].includes(mode) || mode === this.selectedDaySalesMode) return
+            this.selectedDaySalesMode = mode
+            this.selectedDayData = null
+            await this.loadDayPage(1)
+        },
         async loadDayPage(page = 1) {
             if (!this.selectedDate) return
 
@@ -829,10 +382,12 @@ export default {
             try {
                 const result = this.activeCalendarAgentId !== null
                     ? await this.salesStore.fetchPlanningAgentCalendar(
-                        this.activeCalendarAgentId, from, to, mode, 'day', date, page, 25, this.includeUnfinishedSales
+                        this.activeCalendarAgentId, from, to, mode, 'day', date, page, 25,
+                        false, this.selectedDaySalesMode === 'all'
                     )
                     : await this.salesStore.fetchPlanningDay(
-                        date, from, to, mode, page, 25, false, this.includeUnfinishedSales
+                        date, from, to, mode, page, 25, false,
+                        false, this.selectedDaySalesMode === 'all'
                     )
 
                 if (token !== this.selectedDayRequestToken ||
@@ -1117,7 +672,7 @@ export default {
 }
 </script>
 
-<style scoped>
+<style>
 .delivery-planning {
     --dp-bg: #f5f7fb;
     --dp-surface: #fff;
@@ -1542,6 +1097,15 @@ export default {
 
 .dp-day:hover {
     background: var(--dp-surface-soft);
+}
+
+.dp-day.is-overdue {
+    background: rgba(220, 53, 69, .10);
+    border-color: rgba(220, 53, 69, .38);
+}
+.delivery-planning.is-dark .dp-day.is-overdue {
+    background: rgba(220, 53, 69, .16);
+    border-color: rgba(255, 99, 112, .42);
 }
 
 .dp-day.has-overdue-warning {
@@ -2071,6 +1635,120 @@ export default {
     font-size: 10px;
 }
 
+
+.dp-section-title--delivery {
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.dp-delivery-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.dp-day-filter-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--dp-border);
+    border-radius: 9px;
+    background: var(--dp-surface-soft);
+}
+
+.dp-day-filter-switch button {
+    min-height: 28px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 6px;
+    color: var(--dp-muted);
+    background: transparent;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color .18s ease, background .18s ease, box-shadow .18s ease;
+}
+
+.dp-day-filter-switch button.active {
+    color: var(--dp-blue);
+    background: var(--dp-surface);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .12);
+}
+
+
+.dp-view-switch {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    gap: 2px;
+    border: 1px solid var(--dp-border);
+    border-radius: 9px;
+    background: var(--dp-surface-soft);
+}
+
+.dp-view-switch button {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 28px;
+    border: 0;
+    border-radius: 6px;
+    color: var(--dp-muted);
+    background: transparent;
+    cursor: pointer;
+}
+
+.dp-view-switch button.active {
+    color: var(--dp-blue);
+    background: var(--dp-surface);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .12);
+}
+
+.dp-day-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--dp-border);
+    border-radius: 11px;
+}
+
+.dp-day-table {
+    width: 100%;
+    min-width: 650px;
+    border-collapse: collapse;
+    color: var(--dp-text);
+    font-size: 12px;
+}
+
+.dp-day-table th,
+.dp-day-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--dp-border);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.dp-day-table th {
+    color: var(--dp-muted);
+    background: var(--dp-surface-soft);
+    font-size: 10px;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.dp-day-table tbody tr:last-child td { border-bottom: 0; }
+.dp-day-table tbody tr:hover { background: var(--dp-surface-soft); }
+.dp-day-table td strong { display: block; font-weight: 750; }
+.dp-day-table td small { display: block; margin-top: 3px; color: var(--dp-muted); font-size: 10px; }
+.dp-day-table__id { color: var(--dp-muted); white-space: nowrap; }
+.dp-day-table__actions { white-space: nowrap; }
+.dp-day-table__actions .dp-icon-btn { margin-left: 4px; }
+.dp-day-table tr.is-target-sale { outline: 2px solid var(--dp-blue); outline-offset: -2px; }
+
 .dp-section-title--notes {
     margin-top: 22px;
 }
@@ -2451,6 +2129,19 @@ export default {
 }
 
 @media (max-width: 640px) {
+    .dp-section-title--delivery {
+        align-items: flex-start;
+    }
+
+    .dp-delivery-controls {
+        width: 100%;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .dp-day-filter-switch { flex: 1 1 auto; }
+    .dp-view-switch { margin-left: auto; }
+
     .dp-header {
         align-items: flex-start;
         flex-direction: column;
@@ -2693,24 +2384,4 @@ export default {
         flex-direction: column;
     }
 }
-
-
-/* Прошедшая дата с планируемыми доставками — красная ячейка. */
-.dp-day.is-overdue {
-    background: #fff0f0;
-    box-shadow: inset 0 0 0 1px rgba(207, 54, 68, .28);
-}
-.dp-day.is-overdue:hover { background: #ffe4e5; }
-.dp-day.is-overdue .dp-day__top b,
-.dp-day.is-overdue .dp-day__count { color: #b42332; }
-.dp-day.is-overdue .dp-delivery-chip { color: #a51f2d; background: #ffdfe1; }
-.delivery-planning.is-dark .dp-day.is-overdue {
-    background: #3a252d;
-    box-shadow: inset 0 0 0 1px rgba(248, 113, 123, .35);
-}
-.delivery-planning.is-dark .dp-day.is-overdue:hover { background: #482a34; }
-.delivery-planning.is-dark .dp-day.is-overdue .dp-day__top b,
-.delivery-planning.is-dark .dp-day.is-overdue .dp-day__count { color: #ff9ca5; }
-.delivery-planning.is-dark .dp-day.is-overdue .dp-delivery-chip { color: #ffc0c5; background: #57313b; }
-
 </style>

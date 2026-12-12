@@ -154,7 +154,7 @@ import AgentInfo from "@/Components/Agents/AgentInfo.vue";
 
         <!-- Модальное окно проверки заявок -->
         <div class="modal fade sales-modal" id="verifiedSales" tabindex="-1" aria-labelledby="verifiedSalesTitle" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-md modal-fullscreen-md-down">
+            <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-md-down">
                 <div class="modal-content">
                     <div class="modal-header sales-modal__header">
                         <div class="sales-modal__title-wrap">

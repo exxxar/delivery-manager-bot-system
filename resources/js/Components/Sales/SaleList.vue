@@ -63,10 +63,6 @@ import SaleCard from "@/Components/Sales/Forms/SaleCard.vue";
 
             <div class="d-flex justify-content-between my-2">
                 <div>
-                    <a href="javascript:void(0)"
-                       @click="selectAll"
-                       style="font-size:12px;"
-                       class="small fw-bold">Выделить все</a>
                     <template v-if="selection.length>0">
                         <a href="javascript:void(0)"
                            @click="acceptAll"
@@ -81,20 +77,20 @@ import SaleCard from "@/Components/Sales/Forms/SaleCard.vue";
                     v-if="salesStore.pagination">Всего {{ salesStore.pagination.total }} ед.</span>
             </div>
 
-            <template v-if="filteredBadSales.length > 0">
+<!--            <template v-if="filteredBadSales.length > 0">
                 <h6 class="fw-bold my-3">
                     <i class="fa-solid fa-triangle-exclamation text-danger"></i>
                     Заявки на проверку
                 </h6>
 
-                <!-- 🔹 Сетка: 1 колонка (моб.), 2 колонки (планшет), 3 колонки (десктоп) -->
+                &lt;!&ndash; 🔹 Сетка: 1 колонка (моб.), 2 колонки (планшет), 3 колонки (десктоп) &ndash;&gt;
                 <div class="row g-2">
                     <div
                         v-for="sale in filteredBadSales"
                         :key="sale.id"
                         class="col-12 col-md-6 col-lg-4"
                     >
-                        <!-- Обёртка для применения классов выделения и стилизации -->
+                        &lt;!&ndash; Обёртка для применения классов выделения и стилизации &ndash;&gt;
                         <div
                             class="bad-sale-card-wrapper h-100"
                             :class="{
@@ -128,45 +124,133 @@ import SaleCard from "@/Components/Sales/Forms/SaleCard.vue";
                     <i class="fa-solid fa-triangle-exclamation text-danger"></i>
                     Все заявки
                 </h6>
-            </template>
+            </template>-->
 
             <!-- 🔹 РЕЖИМ: СПИСОК (старый) -->
             <template v-if="currentTab === 'list'">
-                <!-- Быстрый поиск -->
-                <input v-model="search" type="text" class="form-control mb-2" placeholder="Поиск по названию...">
+                <!-- Панель поиска, фильтров и переключения представления -->
+                <div class="sales-list-toolbar">
+                    <div class="sales-list-toolbar__filter-row">
 
-                <SaleFilterForm v-on:apply-filters="applyFilters"></SaleFilterForm>
+                        <SaleFilterForm v-on:apply-filters="applyFilters">
+                            <template #actions>
+                                <div class="sales-list-toolbar__controls">
+                                    <input
+                                        v-model="search"
+                                        type="search"
+                                        class="form-control"
+                                        placeholder="Поиск по названию..."
+                                        aria-label="Поиск по сделкам"
+                                    >
+                                    <div class="sales-view-switch" role="group" aria-label="Вид отображения сделок">
+                                        <button
+                                            type="button"
+                                            :class="{ active: salesViewMode === 'table' }"
+                                            :aria-pressed="salesViewMode === 'table'"
+                                            @click="salesViewMode = 'table'"
+                                        >
+                                            <i class="fa-solid fa-table-list"></i>
+                                            <span>Таблица</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            :class="{ active: salesViewMode === 'cards' }"
+                                            :aria-pressed="salesViewMode === 'cards'"
+                                            @click="salesViewMode = 'cards'"
+                                        >
+                                            <i class="fa-solid fa-grip"></i>
+                                            <span>Карточки</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+                        </SaleFilterForm>
+                    </div>
+                </div>
 
-                <div class="container-fluid px-0">
+                <!-- Табличное представление -->
+                <div v-if="salesViewMode === 'table' && filteredSales.length" class="sales-table-wrap">
+                    <div class="table-responsive">
+                        <table class="table sales-table align-middle mb-0">
+                            <thead>
+                            <tr>
+                                <th><button type="button" class="sales-table__sort" @click="setSalesSort('title')">Сделка <i :class="salesSortIcon('title')"></i></button></th>
+                                <th><button type="button" class="sales-table__sort" @click="setSalesSort('status')">Статус <i :class="salesSortIcon('status')"></i></button></th>
+                                <th><button type="button" class="sales-table__sort" @click="setSalesSort('sale_date')">Дата продажи <i :class="salesSortIcon('sale_date')"></i></button></th>
+                                <th><button type="button" class="sales-table__sort" @click="setSalesSort('actual_delivery_date')">Дата доставки <i :class="salesSortIcon('actual_delivery_date')"></i></button></th>
+                                <th class="text-end"><button type="button" class="sales-table__sort" @click="setSalesSort('quantity')">Кол-во <i :class="salesSortIcon('quantity')"></i></button></th>
+                                <th class="text-end"><button type="button" class="sales-table__sort" @click="setSalesSort('total_price')">Сумма <i :class="salesSortIcon('total_price')"></i></button></th>
+                                <th class="sales-table__actions"></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr
+                                v-for="sale in sortedSales"
+                                :key="sale.id"
+                                :class="{
+                                        'is-selected': selection.includes(sale.id),
+                                        'is-incomplete': sale.status === 'completed' && !sale.actual_delivery_date
+                                    }"
+                            >
+
+                                <td>
+                                    <div
+                                        @click="openSaleActions(sale)"
+                                        class="sales-table__deal-title " style="text-decoration: underline; cursor:pointer;">{{ sale.title || `Сделка #${sale.id}` }}</div>
+                                    <div class="sales-table__deal-id">№{{ sale.id }}</div>
+                                </td>
+                                <td>
+                                        <span class="sales-status-badge" :class="`status-${sale.status || 'unknown'}`">
+                                            {{ saleStatuses[sale.status] || sale.status || 'Не указан' }}
+                                        </span>
+                                </td>
+                                <td>{{ sale.sale_date ? formatDateShort(sale.sale_date) : '—' }}</td>
+                                <td>
+                                        <span :class="{ 'text-danger fw-semibold': sale.status === 'completed' && !sale.actual_delivery_date }">
+                                            {{ sale.actual_delivery_date ? formatDateShort(sale.actual_delivery_date) : '—' }}
+                                        </span>
+                                </td>
+                                <td class="text-end">{{ sale.quantity ?? '—' }}</td>
+                                <td class="text-end fw-semibold text-nowrap">{{ formatMoney(sale.total_price) }}</td>
+                                <td class="sales-table__actions">
+                                    <button
+                                        class="sale-card__menu-button"
+                                        type="button"
+                                        aria-label="Действия со сделкой"
+                                        @click.stop="openSaleActions(sale)"
+                                    >
+                                        <i class="fa-solid fa-ellipsis-vertical"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Карточное представление -->
+                <div v-else-if="salesViewMode === 'cards' && filteredSales.length" class="container-fluid px-0">
                     <div class="row g-2">
-
                         <div
                             v-for="sale in filteredSales"
                             :key="sale.id"
                             class="col-12 col-md-6 col-xxl-4"
                         >
-
                             <div
                                 class="card shadow-sm h-100 sale-card position-relative"
-
                                 :class="{
-                    'border-primary border-3': selection.indexOf(sale.id)!==-1,
-                    'bg-danger-subtle':
-                        sale.status === 'completed' &&
-                        (!sale.actual_delivery_date)
-                }"
+                                    'border-primary border-3': selection.indexOf(sale.id)!==-1,
+                                    'bg-danger-subtle': sale.status === 'completed' && (!sale.actual_delivery_date)
+                                }"
                             >
-
-
-                                <!-- Контент карточки -->
                                 <div class="card-body p-0">
-
                                     <SaleCard
                                         :sale="sale"
                                         :field_visible="field_visible"
                                         :saleStatuses="saleStatuses"
                                         @toggle-selection="toggleSelection"
-                                        @open-comments="openSaleComments">
+                                        @open-comments="openSaleComments"
+                                    >
                                         <template #actions>
                                             <button
                                                 class="sale-card__menu-button"
@@ -179,10 +263,8 @@ import SaleCard from "@/Components/Sales/Forms/SaleCard.vue";
                                         </template>
                                     </SaleCard>
                                 </div>
-
                             </div>
                         </div>
-
                     </div>
                 </div>
 
@@ -193,8 +275,8 @@ import SaleCard from "@/Components/Sales/Forms/SaleCard.vue";
                 />
 
                 <!-- Сообщение если список пуст -->
-                <div v-if="salesStore.items.length === 0" class="alert alert-info mt-3">
-                    На текущий момент у вас нет продаж.
+                <div v-if="filteredSales.length === 0" class="alert alert-info mt-3">
+                    {{ salesStore.items.length === 0 ? 'На текущий момент у вас нет продаж.' : 'По вашему запросу сделки не найдены.' }}
                 </div>
 
             </template>
@@ -773,6 +855,9 @@ export default {
         return {
             incompleteSelection: [],
             currentTab: 'timeline', // 'list' или 'timeline'
+            salesViewMode: 'table', // 'table' или 'cards'
+            salesSortBy: 'sale_date',
+            salesSortDirection: 'desc',
             selectedMonth: this.getCurrentMonth(), // текущий месяц
             daysPerPage: 7,
 
@@ -832,6 +917,30 @@ export default {
             return this.salesStore.items.filter(s =>
                 String(s.title ?? '').toLowerCase().includes(query)
             );
+        },
+        sortedSales() {
+            const items = [...this.filteredSales];
+            const field = this.salesSortBy;
+            const direction = this.salesSortDirection === 'asc' ? 1 : -1;
+
+            return items.sort((a, b) => {
+                const av = a?.[field];
+                const bv = b?.[field];
+                if (av == null || av === '') return bv == null || bv === '' ? 0 : 1;
+                if (bv == null || bv === '') return -1;
+
+                let result = 0;
+                if (field === 'sale_date' || field === 'actual_delivery_date') {
+                    result = new Date(av).getTime() - new Date(bv).getTime();
+                } else if (field === 'quantity' || field === 'total_price') {
+                    result = Number(av) - Number(bv);
+                } else {
+                    const left = field === 'title' ? (av || `Сделка #${a.id}`) : av;
+                    const right = field === 'title' ? (bv || `Сделка #${b.id}`) : bv;
+                    result = String(left).localeCompare(String(right), 'ru', { numeric: true, sensitivity: 'base' });
+                }
+                return result * direction;
+            });
         },
         filteredBadSales() {
             return this.salesStore.bad_items ?? []
@@ -1016,14 +1125,19 @@ export default {
             }
         },
 
-        selectAll() {
-            if (this.selection.length === 0)
-                this.salesStore.items.forEach(i => {
-                    if (this.selection.indexOf(i.id) === -1)
-                        this.selection.push(i.id)
-                })
-            else
-                this.selection = []
+        setSalesSort(field) {
+            if (this.salesSortBy === field) {
+                this.salesSortDirection = this.salesSortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                this.salesSortBy = field;
+                this.salesSortDirection = ['sale_date', 'actual_delivery_date', 'quantity', 'total_price'].includes(field) ? 'desc' : 'asc';
+            }
+        },
+        salesSortIcon(field) {
+            if (this.salesSortBy !== field) return 'fa-solid fa-sort text-muted ms-1';
+            return this.salesSortDirection === 'asc'
+                ? 'fa-solid fa-sort-up ms-1'
+                : 'fa-solid fa-sort-down ms-1';
         },
         toggleSelection(id) {
             let index = this.selection.findIndex(i => i === id)
@@ -2220,5 +2334,250 @@ p {
         border-radius: 12px;
     }
 }
-</style>
 
+
+/* Единая панель: поиск, вид списка и штатная кнопка фильтров */
+.sales-list-toolbar {
+    margin-bottom: 14px;
+}
+
+.sales-list-toolbar__filter-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 66px;
+    padding: 11px 13px;
+    border: 1px solid #e5eaf2;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 2px 9px rgba(24, 39, 75, .035);
+}
+
+.sales-list-toolbar__filter-row > :last-child {
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+.sales-list-toolbar__controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sales-list-toolbar__search {
+    position: relative;
+    flex: 1 1 300px;
+    min-width: 200px;
+    max-width: 390px;
+}
+
+.sales-list-toolbar__search > i {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    left: 13px;
+    color: #8a94a6;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.sales-list-toolbar__search .form-control {
+    min-height: 42px;
+    padding-left: 38px;
+    border-color: #e3e8f0;
+    border-radius: 10px;
+}
+
+.sales-view-switch {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 3px;
+    padding: 4px;
+    border: 1px solid #e5eaf2;
+    border-radius: 11px;
+    background: #f5f7fb;
+}
+
+.sales-view-switch button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #667085;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background .2s ease, color .2s ease, box-shadow .2s ease;
+}
+
+.sales-view-switch button.active {
+    background: #fff;
+    color: #2457d6;
+    box-shadow: 0 1px 4px rgba(20, 35, 65, .12);
+}
+
+.sales-table-wrap {
+    overflow: hidden;
+    border: 1px solid #e7ebf2;
+    border-radius: 13px;
+    background: #fff;
+    box-shadow: 0 3px 14px rgba(24, 39, 75, .045);
+}
+
+.sales-table {
+    min-width: 850px;
+    color: #344054;
+    font-size: 13px;
+}
+
+.sales-table thead th {
+    padding: 13px 12px;
+    border-bottom: 1px solid #e7ebf2;
+    background: #f7f9fc;
+    color: #667085;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.sales-table__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.sales-table__sort:hover {
+    color: #2457d6;
+}
+
+.sales-table tbody td {
+    padding: 11px 12px;
+    border-color: #eef1f5;
+    vertical-align: middle;
+}
+
+.sales-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.sales-table tbody tr:hover {
+    background: #f8faff;
+}
+
+.sales-table tbody tr.is-selected {
+    background: #eff5ff;
+}
+
+.sales-table tbody tr.is-incomplete {
+    background: #fff8f6;
+}
+
+.sales-table__select {
+    width: 42px;
+    text-align: center;
+}
+
+.sales-table__select .form-check-input {
+    margin: 0;
+    cursor: pointer;
+}
+
+.sales-table__deal-title {
+    max-width: 340px;
+    overflow: hidden;
+    color: #25324b;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sales-table__deal-id {
+    margin-top: 2px;
+    color: #98a2b3;
+    font-size: 11px;
+}
+
+.sales-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    border-radius: 20px;
+    background: #eef2f7;
+    color: #475467;
+    font-size: 11px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.sales-status-badge.status-pending { background: #fff4d6; color: #946200; }
+.sales-status-badge.status-planned { background: #eaf1ff; color: #2457b8; }
+.sales-status-badge.status-assigned { background: #e5f7fc; color: #087c9c; }
+.sales-status-badge.status-delivered { background: #e7f6ed; color: #167344; }
+.sales-status-badge.status-completed { background: #e8f5ed; color: #176b3a; }
+.sales-status-badge.status-rejected { background: #fdebec; color: #b42318; }
+
+.sales-table__actions {
+    width: 54px;
+    text-align: center;
+}
+
+@media (max-width: 767.98px) {
+    .sales-list-toolbar__filter-row {
+        align-items: stretch;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .sales-list-toolbar__controls {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+    }
+
+    .sales-list-toolbar__search {
+        flex: 1 1 220px;
+        max-width: none;
+    }
+
+    .sales-list-toolbar__filter-row > :last-child {
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 480px) {
+    .sales-list-toolbar__controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .sales-list-toolbar__search {
+        min-width: 0;
+    }
+
+    .sales-view-switch {
+        width: 100%;
+    }
+
+    .sales-view-switch button {
+        flex: 1;
+    }
+}
+
+</style>

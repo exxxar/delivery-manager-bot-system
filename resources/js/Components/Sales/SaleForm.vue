@@ -157,7 +157,7 @@
                 </div>
 
                 <div class="form-floating mb-2" v-if="isEdit">
-                    <select v-model="form.status" class="form-select" id="status" required>
+                    <select v-model="form.status" @change="handleStatusChange" class="form-select" id="status" required>
                         <option value="planned">Планируется</option>
                         <option value="pending">Ожидает</option>
                         <option value="assigned">Назначено</option>
@@ -199,8 +199,8 @@
                     <button
                         type="button"
                         class="btn delivery-type-switch__button"
-                        :class="{ 'is-active': form.status === 'pending' }"
-                        :aria-pressed="form.status === 'pending'"
+                        :class="{ 'is-active': form.is_already_delivered || form.status === 'pending' }"
+                        :aria-pressed="form.is_already_delivered || form.status === 'pending'"
                         :disabled="form.is_already_delivered"
                         @click="setDeliveryStatus('pending')"
                     >
@@ -442,9 +442,11 @@ export default {
             delete this.form.planned_delivery_date
         }
 
-        // Если флаг уже сохранён, тип доставки всегда должен быть фактическим.
-        if (this.form.is_already_delivered) {
-            this.form.status = 'pending'
+        // Синхронизируем статус и флаг фактически совершённой доставки.
+        if (this.form.status === 'completed') {
+            this.form.is_already_delivered = true
+        } else if (this.form.is_already_delivered) {
+            this.form.status = 'completed'
         }
 
         this.updateOfflineCount();
@@ -481,8 +483,10 @@ export default {
                 receipt_is_lost: draft.receipt_is_lost ?? false,
                 is_already_delivered: draft.is_already_delivered ?? false
             }
-            if (this.form.is_already_delivered) {
-                this.form.status = 'pending'
+            if (this.form.status === 'completed') {
+                this.form.is_already_delivered = true
+            } else if (this.form.is_already_delivered) {
+                this.form.status = 'completed'
             }
 
             this.agentName = draft.agent?.name || ''
@@ -499,10 +503,15 @@ export default {
             this.tab = 'main'
         },
 
-        // Флаг уже совершённой доставки принудительно выбирает фактический тип.
+        // При выборе статуса синхронизируем флаг фактически совершённой доставки.
+        handleStatusChange() {
+            this.form.is_already_delivered = this.form.status === 'completed'
+        },
+
+        // Флаг уже совершённой доставки принудительно выбирает статус «Завершено».
         handleAlreadyDeliveredChange() {
             if (this.form.is_already_delivered) {
-                this.form.status = 'pending'
+                this.form.status = 'completed'
             }
         },
 
@@ -556,7 +565,14 @@ export default {
         },
 
         onFileChange(e) {
-            this.file = e.target.files[0]
+            this.file = e.target.files[0] || null
+
+            // При добавлении чека автоматически фиксируем завершённую
+            // фактическую доставку.
+            if (this.file) {
+                this.form.is_already_delivered = true
+                this.form.status = 'completed'
+            }
         },
 
         selectAgent(agent) {
