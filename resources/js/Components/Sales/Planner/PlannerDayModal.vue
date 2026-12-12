@@ -75,9 +75,18 @@
                 </div>
                 <div v-else-if="selectedDaySalesFiltered.length && selectedDayDisplayMode === 'table'" class="dp-day-table-wrap">
                     <table class="dp-day-table">
-                        <thead><tr><th>№</th><th>Сделка</th><th>Админ</th><th>Сумма</th><th>Статус</th><th></th></tr></thead>
+                        <thead>
+                        <tr>
+                            <th><button type="button" class="dp-table-sort" @click="toggleDaySort('id')">№ <i :class="daySortIcon('id')"></i></button></th>
+                            <th><button type="button" class="dp-table-sort" @click="toggleDaySort('title')">Сделка <i :class="daySortIcon('title')"></i></button></th>
+                            <th><button type="button" class="dp-table-sort" @click="toggleDaySort('agent')">Админ <i :class="daySortIcon('agent')"></i></button></th>
+                            <th><button type="button" class="dp-table-sort" @click="toggleDaySort('total_price')">Сумма <i :class="daySortIcon('total_price')"></i></button></th>
+                            <th><button type="button" class="dp-table-sort" @click="toggleDaySort('status')">Статус <i :class="daySortIcon('status')"></i></button></th>
+                            <th></th>
+                        </tr>
+                        </thead>
                         <tbody>
-                        <tr v-for="sale in selectedDaySalesFiltered" :key="sale.id"
+                        <tr v-for="sale in sortedSelectedDaySales" :key="sale.id"
                             :class="{ 'is-target-sale': Number(sale.id) === targetSaleId }">
                             <td class="dp-day-table__id">#{{ sale.id }}</td>
                             <td><strong>{{ sale.title || sale.name || `Сделка #${sale.id}` }}</strong>
@@ -144,5 +153,77 @@ export default {
     name: 'PlannerDayModal',
     mixins: [plannerVmMixin],
     components: {SaleCard},
+    data() {
+        return {
+            daySortField: 'id',
+            daySortDirection: 'desc',
+        }
+    },
+    computed: {
+        sortedSelectedDaySales() {
+            const rows = [...(this.selectedDaySalesFiltered || [])]
+            const field = this.daySortField
+            const direction = this.daySortDirection === 'asc' ? 1 : -1
+            const getValue = sale => {
+                if (field === 'agent') return sale.agent?.name || sale.agent_id || ''
+                if (field === 'title') return sale.title || sale.name || `Сделка #${sale.id}`
+                if (field === 'status') return this.saleStatuses?.[sale.status] || sale.status || ''
+                return sale[field]
+            }
+            return rows.sort((a, b) => {
+                const av = getValue(a)
+                const bv = getValue(b)
+                const aEmpty = av === null || av === undefined || av === ''
+                const bEmpty = bv === null || bv === undefined || bv === ''
+                if (aEmpty || bEmpty) return aEmpty === bEmpty ? 0 : (aEmpty ? 1 : -1)
+                let result
+                if (field === 'id' || field === 'total_price') {
+                    result = Number(av) - Number(bv)
+                    if (!Number.isFinite(result)) result = String(av).localeCompare(String(bv), 'ru')
+                } else {
+                    result = String(av).localeCompare(String(bv), 'ru', {numeric: true, sensitivity: 'base'})
+                }
+                return result * direction
+            })
+        },
+    },
+    methods: {
+        toggleDaySort(field) {
+            if (this.daySortField === field) {
+                this.daySortDirection = this.daySortDirection === 'asc' ? 'desc' : 'asc'
+            } else {
+                this.daySortField = field
+                this.daySortDirection = 'asc'
+            }
+        },
+        daySortIcon(field) {
+            if (this.daySortField !== field) return 'fa-solid fa-sort'
+            return this.daySortDirection === 'asc' ? 'fa-solid fa-sort-up' : 'fa-solid fa-sort-down'
+        },
+    },
 }
 </script>
+
+<style scoped>
+.dp-table-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-transform: inherit;
+    cursor: pointer;
+}
+.dp-table-sort i {
+    opacity: .65;
+    font-size: .85em;
+}
+.dp-table-sort:hover,
+.dp-table-sort:focus-visible {
+    color: var(--bs-primary, #2457c5);
+}
+</style>
