@@ -19,13 +19,13 @@
                             <button type="button"
                                     :class="{ active: selectedDaySalesMode === 'planned' }"
                                     :aria-pressed="selectedDaySalesMode === 'planned'"
-                                    @click="setSelectedDaySalesMode('planned')">
+                                    @click="vm.setSelectedDaySalesMode('planned')">
                                 Планируемые
                             </button>
                             <button type="button"
                                     :class="{ active: selectedDaySalesMode === 'all' }"
                                     :aria-pressed="selectedDaySalesMode === 'all'"
-                                    @click="setSelectedDaySalesMode('all')">
+                                    @click="vm.setSelectedDaySalesMode('all')">
                                 Все за день
                             </button>
                         </div>
