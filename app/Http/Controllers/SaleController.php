@@ -1968,8 +1968,13 @@ class SaleController extends Controller
             return response()->json(['message' => 'Пользователь не авторизован'], 401);
         }
 
-        $dateFrom = now()->startOfDay();
-        $dateTo = $dateFrom->copy()->addDays(30)->endOfDay();
+        $dateFrom = now()->startOfMonth()->startOfDay();
+
+        $dateTo = now()->endOfMonth()->endOfDay();
+
+        if (now()->isLastOfMonth()) {
+            $dateTo = now()->addMonthNoOverflow()->endOfMonth()->endOfDay();
+        }
 
         // Личные заметки всегда доступны пользователю, даже если у него нет Agent.
         $notes = PersonalCalendarNote::query()
