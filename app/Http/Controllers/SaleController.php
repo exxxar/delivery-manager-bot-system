@@ -2004,14 +2004,38 @@ class SaleController extends Controller
                 'notes_count' => $notes->count(),
                 'sales' => [],
                 'notes' => $notes,
+                'archived_count' => 0,
+                'archived_sales' => [],
             ]);
         }
 
+
+// Актуальные заявки — только planned.
         $sales = Sale::query()
             ->where('agent_id', $agent->id)
-            ->whereIn('status', ['planned','pending'])
+            ->where('status', 'planned')
             ->whereNotNull('actual_delivery_date')
             ->whereBetween('actual_delivery_date', [$dateFrom, $dateTo])
+            ->orderBy('actual_delivery_date')
+            ->orderBy('id')
+            ->get([
+                'id',
+                'title',
+                'status',
+                'actual_delivery_date',
+                'agent_id',
+            ]);
+
+// Незакрытые заявки — только pending.
+// Берём заявки с истёкшим сроком доставки с начала месяца по сегодня.
+        $archivedSales = Sale::query()
+            ->where('agent_id', $agent->id)
+            ->where('status', 'pending')
+            ->whereNotNull('actual_delivery_date')
+            ->whereBetween('actual_delivery_date', [
+                now()->startOfMonth()->startOfDay(),
+                now()->endOfDay(),
+            ])
             ->orderBy('actual_delivery_date')
             ->orderBy('id')
             ->get([
@@ -2026,10 +2050,14 @@ class SaleController extends Controller
             'agent_id' => (int) $agent->id,
             'date_from' => $dateFrom->toDateString(),
             'date_to' => $dateTo->toDateString(),
+
             'count' => $sales->count(),
             'notes_count' => $notes->count(),
+            'archived_count' => $archivedSales->count(),
+
             'sales' => $sales,
             'notes' => $notes,
+            'archived_sales' => $archivedSales,
         ]);
     }
 
