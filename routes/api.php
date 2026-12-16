@@ -158,7 +158,8 @@ Route::middleware(['auth:sanctum','bot.user'])->group(function(){
             Route::get('/without-percent', [AgentController::class, 'withoutPercent']);
 
 
-            Route::post('/{agentId}/login-link', [AgentLoginLinkController::class, 'store']);
+            Route::post('/{agentId}/login-link', [AgentLoginLinkController::class, 'store'])
+                ->middleware(["tg.role:agent"]);
             Route::delete('/{agentId}/login-link', [AgentLoginLinkController::class, 'destroy']);
 
             Route::get('/active', [AgentController::class, 'active'])->name('agents.active');
