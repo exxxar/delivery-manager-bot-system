@@ -148,7 +148,7 @@ Route::middleware(['auth:sanctum','bot.user'])->group(function(){
         });
 
     Route::prefix("agents")
-        ->middleware(["tg.role:admin"])
+        ->middleware(["tg.role:agent"])
         ->group(function () {
             // Получить список всех агентов
             Route::get('/', [AgentController::class, 'index']);
