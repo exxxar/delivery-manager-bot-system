@@ -20,7 +20,7 @@ class AgentLoginLinkController extends Controller
      */
     public function store(Request $request, int $agentId): JsonResponse
     {
-        $actor = $request->user();
+        $actor = $request->botUser;
 
         // Подстройте порог под вашу систему ролей.
         abort_unless($actor && (int) $actor->role >= 3, 403, 'Недостаточно прав.');
