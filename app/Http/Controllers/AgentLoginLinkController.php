@@ -23,7 +23,7 @@ class AgentLoginLinkController extends Controller
         $actor = $request->botUser;
 
         // Подстройте порог под вашу систему ролей.
-        abort_unless($actor && (int) $actor->role >= 3, 403, 'Недостаточно прав.');
+        abort_unless($actor && (int) $actor->role >= 1, 403, 'Недостаточно прав.');
 
         $agent = Agent::query()->findOrFail($agentId);
         $targetUser = $agent->user_id
