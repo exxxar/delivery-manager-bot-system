@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Enums\RoleEnum;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class CheckRole
@@ -32,6 +33,11 @@ class CheckRole
         }
 
         $userRole = $user->role;
+
+        Log::info(print_r([
+            $user->id ?? '-',
+            $userRole ?? '-'
+        ], true));
 
         // если роль пользователя выше или равна требуемой
         if ($userRole >= $this->rolesHierarchy[$role]) {
